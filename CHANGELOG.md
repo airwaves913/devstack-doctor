@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prepare and verify one release tarball before the protected publishing job, with a no-publication rehearsal mode.
+
 - Use singular and plural finding counts in human-readable reports and test severity ordering without color.
 
 - Exercise report and error-path redaction end to end using synthetic project data.

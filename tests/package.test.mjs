@@ -1,8 +1,14 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import {
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+  existsSync,
+  readFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, isAbsolute } from "node:path";
 import { spawnSync } from "node:child_process";
 
 test(
@@ -11,6 +17,11 @@ test(
   (t) => {
     const npm = process.env.npm_execpath;
     if (!npm) {
+      assert.equal(
+        process.env.DEVSTACK_DOCTOR_TARBALL,
+        undefined,
+        "npm execution path is required for release verification",
+      );
       t.skip("npm execution path unavailable");
       return;
     }
@@ -18,16 +29,24 @@ test(
     const npmRun = (cwd, ...args) =>
       spawnSync(process.execPath, [npm, ...args], { cwd, encoding: "utf8" });
     try {
-      const pack = npmRun(
-        resolve("."),
-        "pack",
-        "--json",
-        "--pack-destination",
-        temp,
-        "--ignore-scripts",
-      );
-      assert.equal(pack.status, 0, pack.stderr);
-      const tar = join(temp, JSON.parse(pack.stdout)[0].filename);
+      let tar = process.env.DEVSTACK_DOCTOR_TARBALL;
+      if (tar !== undefined) {
+        assert(
+          isAbsolute(tar) && existsSync(tar),
+          "release tarball must be an existing absolute path",
+        );
+      } else {
+        const pack = npmRun(
+          resolve("."),
+          "pack",
+          "--json",
+          "--pack-destination",
+          temp,
+          "--ignore-scripts",
+        );
+        assert.equal(pack.status, 0, pack.stderr);
+        tar = join(temp, JSON.parse(pack.stdout)[0].filename);
+      }
       writeFileSync(
         join(temp, "package.json"),
         '{"name":"doctor-fixture","version":"1.0.0","private":true}',
@@ -45,6 +64,14 @@ test(
       );
       assert.equal(install.status, 0, install.stderr);
       const packageRoot = join(temp, "node_modules", "devstack-doctor");
+      const expected = JSON.parse(
+        readFileSync(resolve("package.json"), "utf8"),
+      );
+      const installed = JSON.parse(
+        readFileSync(join(packageRoot, "package.json"), "utf8"),
+      );
+      assert.equal(installed.name, expected.name);
+      assert.equal(installed.version, expected.version);
       assert(existsSync(join(packageRoot, "dist", "core.d.ts")));
       const cli = spawnSync(
         process.execPath,

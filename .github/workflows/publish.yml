@@ -1,16 +1,64 @@
-name: Publish first npm release
+name: Prepare or publish first npm release
 on:
   workflow_dispatch:
     inputs:
       confirmation:
-        description: "Type PUBLISH to explicitly authorize the first public npm release"
+        description: "Type REHEARSE for no publication, or PUBLISH to request the first npm release"
         required: true
         type: string
 permissions:
   contents: read
 jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && (inputs.confirmation == 'REHEARSE' || inputs.confirmation == 'PUBLISH')
+    runs-on: ubuntu-latest
+    outputs:
+      filename: ${{ steps.pack.outputs.filename }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - name: Pack release artifact once
+        id: pack
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/doctor-release"
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP/doctor-release" --json > "$RUNNER_TEMP/doctor-pack.json"
+          filename=$(node -e 'const p=require(process.argv[1]); if (!Array.isArray(p) || p.length !== 1 || typeof p[0].filename !== "string") process.exit(1); process.stdout.write(p[0].filename)' "$RUNNER_TEMP/doctor-pack.json")
+          [[ "$filename" =~ ^devstack-doctor-[0-9A-Za-z.+-]+\.tgz$ ]] || exit 1
+          tarball="$RUNNER_TEMP/doctor-release/$filename"
+          sha256=$(sha256sum "$tarball" | cut -d ' ' -f 1)
+          printf 'Prepared artifact: %s\nSHA-256: %s\n' "$filename" "$sha256"
+          echo "filename=$filename" >> "$GITHUB_OUTPUT"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "DEVSTACK_DOCTOR_TARBALL=$tarball" >> "$GITHUB_ENV"
+      - name: Verify the packed artifact offline
+        run: npm run test:package
+      - name: Verify artifact checksum after testing
+        shell: bash
+        env:
+          EXPECTED_SHA256: ${{ steps.pack.outputs.sha256 }}
+        run: |
+          actual=$(sha256sum "$DEVSTACK_DOCTOR_TARBALL" | cut -d ' ' -f 1)
+          [[ "$actual" == "$EXPECTED_SHA256" ]] || exit 1
+      - name: Make the verified artifact available for review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: devstack-doctor-release
+          path: ${{ env.DEVSTACK_DOCTOR_TARBALL }}
+          if-no-files-found: error
+          retention-days: 7
   publish:
     if: github.ref == 'refs/heads/main' && inputs.confirmation == 'PUBLISH'
+    needs: prepare
     runs-on: ubuntu-latest
     environment: npm-release
     permissions:
@@ -22,14 +70,21 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm test
-      - run: npm pack --dry-run
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: devstack-doctor-release
+          path: ${{ runner.temp }}/doctor-release
       - name: Require currently unregistered package name
         run: node scripts/check-package-availability.mjs
       - name: Publish explicitly authorized initial release
-        run: npm publish --provenance --access public
+        shell: bash
+        env:
+          FILENAME: ${{ needs.prepare.outputs.filename }}
+          EXPECTED_SHA256: ${{ needs.prepare.outputs.sha256 }}
+        run: |
+          [[ "$FILENAME" =~ ^devstack-doctor-[0-9A-Za-z.+-]+\.tgz$ ]] || exit 1
+          [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          tarball="$RUNNER_TEMP/doctor-release/$FILENAME"
+          actual=$(sha256sum "$tarball" | cut -d ' ' -f 1)
+          [[ "$actual" == "$EXPECTED_SHA256" ]] || exit 1
+          npm publish "$tarball" --ignore-scripts --provenance --access public
