@@ -22,15 +22,15 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: hard
 - Tests: Cover multiple inputs, unsafe filenames, control characters, disabled opt-in, and secret-redaction cases.
 
-## 3. Detect JavaScript project signals
+## 3. Expand JavaScript project signals
 
 - Labels: `good first issue`
-- Problem: Technology output omits JavaScript even when project files identify it.
-- Expected result: Report JavaScript using conservative documented signals.
+- Problem: JavaScript detection recognizes `jsconfig.json` and selected `index` files, but misses projects with other entry-point names.
+- Expected result: Add conservative, documented signals for static JavaScript entry points in package metadata.
 - Modules: `src/core/technology.ts`
-- Acceptance criteria: Report JavaScript using conservative documented signals. Preserve existing behavior outside the change.
+- Acceptance criteria: Avoid executing or resolving arbitrary manifest values and avoid inferring JavaScript from a TypeScript-only project.
 - Difficulty: easy
-- Tests: Node project, TypeScript-only project, and empty project fixtures.
+- Tests: Valid JavaScript entry points, TypeScript-only, ambiguous or dynamic metadata, symlinks, and empty project fixtures.
 
 ## 4. Document exit codes in a reference table
 

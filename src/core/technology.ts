@@ -15,6 +15,18 @@ export function detectTechnologies(c: Context): string[] {
     if (condition) found.push(name);
   };
   add("Node.js", c.has("package.json"));
+  add(
+    "JavaScript",
+    [
+      "jsconfig.json",
+      "index.js",
+      "index.mjs",
+      "index.cjs",
+      "src/index.js",
+      "src/index.mjs",
+      "src/index.cjs",
+    ].some((path) => c.status(path, "file") === "present"),
+  );
   add("TypeScript", dependencies.typescript || c.has("tsconfig.json"));
   add("React", dependencies.react);
   add("Next.js", dependencies.next);
