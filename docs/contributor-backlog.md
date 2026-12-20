@@ -45,10 +45,10 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 5. Introduce structured file-read status
 
 - Labels: `help wanted`
-- Problem: Missing, inaccessible, too-large, and symlinked files are conflated.
-- Expected result: Represent each status without exposing path contents and update affected checks.
+- Problem: `status` distinguishes missing from unavailable paths and skipped checks have coarse hints, but `read` still returns `undefined` for several failure types and does not expose a typed per-read result.
+- Expected result: Offer typed read outcomes without exposing path contents and migrate checks that need finer distinctions.
 - Modules: `src/core/scan.ts, src/core/types.ts`
-- Acceptance criteria: Represent each status without exposing path contents and update affected checks. Preserve existing behavior outside the change.
+- Acceptance criteria: Preserve existing safe skip behavior while distinguishing missing, inaccessible, oversized and unsafe files for callers; document compatibility changes.
 - Difficulty: medium
 - Tests: Tests for each status including inaccessible files and symlinks.
 
@@ -102,15 +102,15 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: medium
 - Tests: Automated test ensures every registered ID is represented.
 
-## 11. Add negative tests for every check
+## 11. Expand inapplicable and boundary-case coverage
 
 - Labels: `testing`
-- Problem: Positive-only tests do not establish precision.
-- Expected result: Cover safe and inapplicable cases for each registered check.
-- Modules: `tests/checks.test.mjs`
-- Acceptance criteria: Cover safe and inapplicable cases for each registered check. Preserve existing behavior outside the change.
+- Problem: Positive and negative matrices cover each registered check, but do not exhaust ambiguous, malformed or unavailable input combinations.
+- Expected result: Add targeted inapplicable and boundary fixtures for checks where inputs admit ambiguous states.
+- Modules: `tests/negative.test.mjs, tests/checks.test.mjs`
+- Acceptance criteria: Each added case asserts skip, pass or finding explicitly and exercises a distinct documented input condition.
 - Difficulty: medium
-- Tests: Test matrix must fail when an incorrect finding is introduced.
+- Tests: Include inaccessible paths, unsupported variants and parser limits where applicable.
 
 ## 12. Test SARIF with an independent consumer
 
@@ -235,8 +235,8 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 24. Split checks into focused modules
 
 - Labels: `developer experience`
-- Problem: All built-in checks currently live in one large file.
-- Expected result: Separate security, framework and deployment groups with stable IDs.
+- Problem: Several check groups already have focused modules, but the registry still contains many implementations in one large file.
+- Expected result: Move cohesive remaining groups into focused modules with stable IDs and behavior.
 - Modules: `src/checks`
 - Acceptance criteria: Separate security, framework and deployment groups with stable IDs. Preserve existing behavior outside the change.
 - Difficulty: medium
@@ -255,10 +255,10 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 26. Add reproducible release verification
 
 - Labels: `developer experience`
-- Problem: Publishing lacks an artifact review and explicit manual gate.
-- Expected result: Add an opt-in workflow with protected environment and provenance support.
+- Problem: The initial-publish workflow has a manual confirmation and provenance configuration, but has not been exercised and repository environment protection and npm trusted publishing require external setup.
+- Expected result: Verify a no-publish release rehearsal and document the separate authorization and configuration steps.
 - Modules: `.github/workflows, docs`
-- Acceptance criteria: Add an opt-in workflow with protected environment and provenance support. Preserve existing behavior outside the change.
+- Acceptance criteria: Rehearsal validates the exact packed artifact without publishing; document evidence and remaining protected-environment and npm trust prerequisites.
 - Difficulty: hard
 - Tests: Dry-run release on a test repository without publishing.
 
@@ -285,10 +285,10 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 29. Test community metrics API pagination
 
 - Labels: `testing`
-- Problem: Current metrics tests cover aggregation but not API behavior.
-- Expected result: Mock paginated API responses, errors and rate-limit failures.
+- Problem: Existing tests cover aggregation, pagination and HTTP errors, but not every timeout, pagination limit or malformed response.
+- Expected result: Add deterministic failure-path tests for incomplete or invalid API responses.
 - Modules: `scripts/community-metrics.mjs, tests`
-- Acceptance criteria: Mock paginated API responses, errors and rate-limit failures. Preserve existing behavior outside the change.
+- Acceptance criteria: Timeout, pagination overflow and malformed response cannot produce partial success or disclose authorization tokens.
 - Difficulty: medium
 - Tests: Multiple pages, no partial counts, timeouts and secret-safe errors.
 
