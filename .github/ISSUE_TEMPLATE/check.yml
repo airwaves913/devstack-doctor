@@ -1,0 +1,15 @@
+name: New check proposal
+description: Propose a narrowly scoped diagnostic check
+title: "[Check]: "
+body:
+  - type: textarea
+    id: rule
+    attributes:
+      label: Problem, trigger, severity, and remediation
+      description: Include positive, negative, and inapplicable examples without secrets.
+    validations:
+      required: true
+  - type: textarea
+    id: risks
+    attributes:
+      label: False-positive risks and documentation

@@ -1,0 +1,75 @@
+import { checks, type scan } from "./core.js";
+type Report = ReturnType<typeof scan>;
+const levels = {
+  error: "error",
+  warning: "warning",
+  recommendation: "note",
+} as const;
+const escape = (s: string) =>
+  s.replace(/[\\`*_{}[\]<>|]/g, "\\$&").replace(/[\r\n]+/g, " ");
+export function markdown(report: Report): string {
+  const lines = [
+    "# DevStack Doctor report",
+    "",
+    `Health score: **${report.score}/100**`,
+    "",
+    `Checks: ${report.checks} · Passed: ${report.passed} · Findings: ${report.findings.length} · Skipped: ${report.skipped} · Failed: ${report.failed.length}`,
+    "",
+    `Technologies: ${report.technologies.map(escape).join(", ") || "none detected"}`,
+    "",
+    `Excluded rules: ${report.excludedIds.map(escape).join(", ") || "none"}`,
+    "",
+    "## Findings",
+    "",
+  ];
+  if (!report.findings.length) lines.push("No findings.");
+  else
+    for (const f of report.findings)
+      lines.push(
+        `### ${escape(f.id)} — ${escape(f.severity)}`,
+        "",
+        escape(f.description),
+        "",
+        `**Remedy:** ${escape(f.remedy)}`,
+        "",
+      );
+  return lines.join("\n") + "\n";
+}
+export function sarif(report: Report): object {
+  return {
+    version: "2.1.0",
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "DevStack Doctor",
+            version: report.version,
+            informationUri: "https://github.com/airwaves913/devstack-doctor",
+            rules: checks.map((c) => ({
+              id: c.id,
+              shortDescription: { text: c.description },
+              fullDescription: { text: c.description },
+              help: { text: c.remedy },
+              defaultConfiguration: { level: levels[c.severity] },
+            })),
+          },
+        },
+        results: report.findings.map((f) => ({
+          ruleId: f.id,
+          level: levels[f.severity],
+          message: { text: `${f.description} ${f.remedy}` },
+        })),
+        properties: {
+          healthScore: report.score,
+          checks: report.checks,
+          passed: report.passed,
+          skipped: report.skipped,
+          failed: report.failed,
+          technologies: report.technologies,
+          excludedIds: report.excludedIds,
+        },
+      },
+    ],
+  };
+}

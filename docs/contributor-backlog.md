@@ -1,0 +1,303 @@
+# Contributor backlog
+
+These are proposed, unimplemented tasks. They are intentionally not GitHub issues until reviewed against repository state. Difficulty is an estimate; labels can be combined.
+
+## 1. Support lowercase README filenames
+
+- Labels: `good first issue`
+- Problem: DOC-001 treats common README variants as absent.
+- Expected result: Recognize documented case and extension variants without traversing directories.
+- Modules: `src/checks/index.ts`
+- Acceptance criteria: Recognize documented case and extension variants without traversing directories. Preserve existing behavior outside the change.
+- Difficulty: easy
+- Tests: Fixtures with README, README.txt, README.md, and no README.
+
+## 2. Detect additional Compose filenames
+
+- Labels: `good first issue`
+- Problem: Compose detection and privileged check miss common canonical names.
+- Expected result: Recognize compose.yml and docker-compose.yaml as well as existing names.
+- Modules: `src/checks/index.ts, src/core/technology.ts`
+- Acceptance criteria: Recognize compose.yml and docker-compose.yaml as well as existing names. Preserve existing behavior outside the change.
+- Difficulty: easy
+- Tests: Fixtures for each name and missing files.
+
+## 3. Detect JavaScript project signals
+
+- Labels: `good first issue`
+- Problem: Technology output omits JavaScript even when project files identify it.
+- Expected result: Report JavaScript using conservative documented signals.
+- Modules: `src/core/technology.ts`
+- Acceptance criteria: Report JavaScript using conservative documented signals. Preserve existing behavior outside the change.
+- Difficulty: easy
+- Tests: Node project, TypeScript-only project, and empty project fixtures.
+
+## 4. Document exit codes in a reference table
+
+- Labels: `good first issue`
+- Problem: Users must infer behavior from prose.
+- Expected result: Provide a complete command and exit-code table matching the CLI.
+- Modules: `README.md`
+- Acceptance criteria: Provide a complete command and exit-code table matching the CLI. Preserve existing behavior outside the change.
+- Difficulty: easy
+- Tests: Compare every documented invocation with CLI integration tests.
+
+## 5. Introduce structured file-read status
+
+- Labels: `help wanted`
+- Problem: Missing, inaccessible, too-large, and symlinked files are conflated.
+- Expected result: Represent each status without exposing path contents and update affected checks.
+- Modules: `src/core/scan.ts, src/core/types.ts`
+- Acceptance criteria: Represent each status without exposing path contents and update affected checks. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Tests for each status including inaccessible files and symlinks.
+
+## 6. Add rule-level source locations
+
+- Labels: `help wanted`
+- Problem: SARIF cannot navigate to the location of a finding.
+- Expected result: Represent only verified file and line locations and export them to SARIF.
+- Modules: `src/core/types.ts, src/checks, src/reporters.ts`
+- Acceptance criteria: Represent only verified file and line locations and export them to SARIF. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: SARIF schema and consumer tests with and without locations.
+
+## 7. Add Git-aware ignore evaluation
+
+- Labels: `help wanted`
+- Problem: Regex approximations miss negation and inheritance.
+- Expected result: Respect documented Git ignore semantics without running project scripts.
+- Modules: `src/checks/index.ts`
+- Acceptance criteria: Respect documented Git ignore semantics without running project scripts. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: Nested patterns, negation, escapes, CRLF and absent Git fixtures.
+
+## 8. Add Windows, macOS and Linux installation guide
+
+- Labels: `documentation`
+- Problem: Local path examples assume familiarity with shell differences.
+- Expected result: Provide verified shell-specific commands and troubleshooting.
+- Modules: `README.md, docs`
+- Acceptance criteria: Provide verified shell-specific commands and troubleshooting. Preserve existing behavior outside the change.
+- Difficulty: easy
+- Tests: Run all examples on supported platforms or CI.
+
+## 9. Explain the limitations of health scores
+
+- Labels: `documentation`
+- Problem: A single score may be mistaken for an audit.
+- Expected result: Document examples of skips and missing coverage and explain tradeoffs.
+- Modules: `README.md`
+- Acceptance criteria: Document examples of skips and missing coverage and explain tradeoffs. Preserve existing behavior outside the change.
+- Difficulty: easy
+- Tests: Check examples against deterministic fixtures.
+
+## 10. Create a rule catalogue
+
+- Labels: `documentation`
+- Problem: Contributors cannot browse applicability and false-positive risks in one place.
+- Expected result: Document all rule IDs, triggers, severity and remediation.
+- Modules: `docs, src/checks`
+- Acceptance criteria: Document all rule IDs, triggers, severity and remediation. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Automated test ensures every registered ID is represented.
+
+## 11. Add negative tests for every check
+
+- Labels: `testing`
+- Problem: Positive-only tests do not establish precision.
+- Expected result: Cover safe and inapplicable cases for each registered check.
+- Modules: `tests/checks.test.mjs`
+- Acceptance criteria: Cover safe and inapplicable cases for each registered check. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Test matrix must fail when an incorrect finding is introduced.
+
+## 12. Validate SARIF against the official schema
+
+- Labels: `testing`
+- Problem: Current SARIF tests inspect only selected fields.
+- Expected result: Validate empty and populated reports with an offline pinned schema.
+- Modules: `tests, src/reporters.ts`
+- Acceptance criteria: Validate empty and populated reports with an offline pinned schema. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Schema validation plus representative findings and levels.
+
+## 13. Harden against concurrent directory replacement
+
+- Labels: `security`
+- Problem: Path checks and opens can race with untrusted writers.
+- Expected result: Design and document cross-platform containment that rejects races where possible.
+- Modules: `src/core/scan.ts, src/fix.ts`
+- Acceptance criteria: Design and document cross-platform containment that rejects races where possible. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: Adversarial symlink and directory replacement tests on supported OSes.
+
+## 14. Limit malicious input resource consumption
+
+- Labels: `security`
+- Problem: The current file limit does not cover every future parser or report.
+- Expected result: Define memory, time and result-count budgets for untrusted projects.
+- Modules: `src/core`
+- Acceptance criteria: Define memory, time and result-count budgets for untrusted projects. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: Boundary tests for large, malformed and changing inputs.
+
+## 15. Expand secret redaction regression tests
+
+- Labels: `security`
+- Problem: Existing tests cover only selected values and renderers.
+- Expected result: Assert all report formats and error paths never emit fixture secrets.
+- Modules: `tests, src/reporters.ts, src/cli.ts`
+- Acceptance criteria: Assert all report formats and error paths never emit fixture secrets. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Synthetic secrets only; test JSON, Markdown, SARIF and stderr.
+
+## 16. Check GitHub Actions token permissions
+
+- Labels: `new check`
+- Problem: Workflows may unintentionally receive broad permissions.
+- Expected result: Add conservative checks for explicit write-all permissions.
+- Modules: `src/checks/devops, tests`
+- Acceptance criteria: Add conservative checks for explicit write-all permissions. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Fixtures for write-all, read-all, absent and scoped permissions.
+
+## 17. Check Docker Compose host networking
+
+- Labels: `new check`
+- Problem: Host network mode can bypass expected network isolation.
+- Expected result: Report explicit host network configuration with context and remediation.
+- Modules: `src/checks/deployment, tests`
+- Acceptance criteria: Report explicit host network configuration with context and remediation. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: YAML fixtures for host, bridge, comments and quoted values.
+
+## 18. Check insecure HTTP database URLs
+
+- Labels: `new check`
+- Problem: Plaintext database transport can leak credentials over networks.
+- Expected result: Warn on clearly remote unencrypted connection settings without outputting values.
+- Modules: `src/checks/security, tests`
+- Acceptance criteria: Warn on clearly remote unencrypted connection settings without outputting values. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: Localhost, TLS, remote, placeholder and redaction cases.
+
+## 19. Add Supabase configuration checks
+
+- Labels: `framework support`
+- Problem: Detection exists but no Supabase-specific checks do.
+- Expected result: Add a narrow documented check for a real configuration risk.
+- Modules: `src/checks/frameworks, tests`
+- Acceptance criteria: Add a narrow documented check for a real configuration risk. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: Local-only and intentionally public cases must not trigger.
+
+## 20. Add Cloudflare Workers checks
+
+- Labels: `framework support`
+- Problem: Wrangler configuration is detected but not analyzed.
+- Expected result: Parse supported Wrangler configuration and validate one stable setting.
+- Modules: `src/checks/deployment, tests`
+- Acceptance criteria: Parse supported Wrangler configuration and validate one stable setting. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: TOML/JSONC variants, comments and malformed inputs.
+
+## 21. Add Vercel configuration validation
+
+- Labels: `framework support`
+- Problem: Vercel detection has no deployment checks.
+- Expected result: Validate clearly invalid vercel.json input without guessing framework defaults.
+- Modules: `src/checks/deployment, tests`
+- Acceptance criteria: Validate clearly invalid vercel.json input without guessing framework defaults. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Valid, invalid, missing, oversized and symlinked cases.
+
+## 22. Support scan target path
+
+- Labels: `enhancement`
+- Problem: Users currently must change directory to scan another project.
+- Expected result: Accept a single explicit target directory with consistent path safeguards.
+- Modules: `src/cli.ts, src/core/scan.ts`
+- Acceptance criteria: Accept a single explicit target directory with consistent path safeguards. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Paths with spaces, missing paths, symlink roots and exit codes.
+
+## 23. Add baseline support for findings
+
+- Labels: `enhancement`
+- Problem: Existing findings can block CI adoption.
+- Expected result: Compare against a versioned baseline without hiding new results.
+- Modules: `src/core, src/cli.ts, src/reporters.ts`
+- Acceptance criteria: Compare against a versioned baseline without hiding new results. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: Added, removed, changed and invalid baseline cases.
+
+## 24. Split checks into focused modules
+
+- Labels: `developer experience`
+- Problem: All built-in checks currently live in one large file.
+- Expected result: Separate security, framework and deployment groups with stable IDs.
+- Modules: `src/checks`
+- Acceptance criteria: Separate security, framework and deployment groups with stable IDs. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Existing fixtures and listing remain unchanged.
+
+## 25. Add a check generator
+
+- Labels: `developer experience`
+- Problem: Contributors repeat metadata and test boilerplate.
+- Expected result: Generate new check and tests without overwriting existing files.
+- Modules: `scripts, src/checks`
+- Acceptance criteria: Generate new check and tests without overwriting existing files. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Valid ID, invalid input and existing-file protection.
+
+## 26. Add reproducible release verification
+
+- Labels: `developer experience`
+- Problem: Publishing lacks an artifact review and explicit manual gate.
+- Expected result: Add an opt-in workflow with protected environment and provenance support.
+- Modules: `.github/workflows, docs`
+- Acceptance criteria: Add an opt-in workflow with protected environment and provenance support. Preserve existing behavior outside the change.
+- Difficulty: hard
+- Tests: Dry-run release on a test repository without publishing.
+
+## 27. Improve non-color output and screen-reader ordering
+
+- Labels: `accessibility`
+- Problem: Terminal output lacks an accessibility-focused review.
+- Expected result: Ensure useful labels and consistent ordering with and without color.
+- Modules: `src/cli.ts, src/reporters.ts`
+- Acceptance criteria: Ensure useful labels and consistent ordering with and without color. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Snapshot text without ANSI; manual screen-reader review.
+
+## 28. Document accessible contribution channels
+
+- Labels: `accessibility`
+- Problem: Contributors may need alternative formats or interaction methods.
+- Expected result: Provide actionable accommodation request and accessible documentation guidance.
+- Modules: `CONTRIBUTING.md, SUPPORT.md`
+- Acceptance criteria: Provide actionable accommodation request and accessible documentation guidance. Preserve existing behavior outside the change.
+- Difficulty: easy
+- Tests: Review headings, links and keyboard navigation.
+
+## 29. Test community metrics API pagination
+
+- Labels: `testing`
+- Problem: Current metrics tests cover aggregation but not API behavior.
+- Expected result: Mock paginated API responses, errors and rate-limit failures.
+- Modules: `scripts/community-metrics.mjs, tests`
+- Acceptance criteria: Mock paginated API responses, errors and rate-limit failures. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Multiple pages, no partial counts, timeouts and secret-safe errors.
+
+## 30. Review dependency and action supply chain
+
+- Labels: `security`
+- Problem: Pinned workflow actions and dependencies need ongoing verification.
+- Expected result: Document verification and update process for SHAs and lockfile.
+- Modules: `.github/workflows, docs`
+- Acceptance criteria: Document verification and update process for SHAs and lockfile. Preserve existing behavior outside the change.
+- Difficulty: medium
+- Tests: Verify each SHA resolves to the intended upstream release.

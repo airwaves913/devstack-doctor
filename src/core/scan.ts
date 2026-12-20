@@ -1,0 +1,165 @@
+import {
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  readSync,
+} from "node:fs";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { checks } from "../checks/index.js";
+import { detectTechnologies } from "./technology.js";
+import type { Check, Finding } from "./types.js";
+
+const MAX_FILE_BYTES = 1024 * 1024;
+export interface ScanOptions {
+  checks?: readonly Check[];
+}
+export function scan(root: string, options: ScanOptions = {}) {
+  const base = resolve(root);
+  try {
+    if (!lstatSync(base).isDirectory()) throw new Error();
+  } catch {
+    throw new Error("Project directory is unavailable or is not a directory.");
+  }
+  const available = options.checks ?? checks;
+  if (new Set(available.map((c) => c.id)).size !== available.length)
+    throw new Error("Check IDs must be unique.");
+  const cache = new Map<string, string | undefined>();
+  const safe = (p: string): string | undefined => {
+    if (isAbsolute(p)) return;
+    const full = resolve(base, p),
+      rel = relative(base, full);
+    if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel))
+      return;
+    let current = base;
+    try {
+      for (const part of rel.split(sep)) {
+        current = join(current, part);
+        if (lstatSync(current).isSymbolicLink()) return;
+      }
+      return full;
+    } catch {
+      return;
+    }
+  };
+  const has = (p: string) => safe(p) !== undefined;
+  const read = (p: string): string | undefined => {
+    if (cache.has(p)) return cache.get(p);
+    let value: string | undefined, fd: number | undefined;
+    try {
+      const f = safe(p);
+      if (f) {
+        fd = openSync(f, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
+        const stat = fstatSync(fd);
+        if (stat.isFile() && stat.size <= MAX_FILE_BYTES) {
+          const buffer = Buffer.allocUnsafe(MAX_FILE_BYTES + 1);
+          let length = 0,
+            count = 0;
+          do {
+            count = readSync(fd, buffer, length, buffer.length - length, null);
+            length += count;
+          } while (count > 0 && length < buffer.length);
+          if (length <= MAX_FILE_BYTES)
+            value = buffer.toString("utf8", 0, length);
+        }
+      }
+    } catch {
+      /* Treat inaccessible or changing inputs as unavailable. */
+    } finally {
+      if (fd !== undefined) closeSync(fd);
+    }
+    cache.set(p, value);
+    return value;
+  };
+  let configExists = false;
+  try {
+    lstatSync(join(base, ".devstack-doctor.json"));
+    configExists = true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT")
+      throw new Error("Cannot inspect project configuration.", {
+        cause: error,
+      });
+  }
+  let excludedIds: string[] = [];
+  if (configExists) {
+    try {
+      const content = read(".devstack-doctor.json");
+      if (content === undefined) throw new Error();
+      const config: unknown = JSON.parse(content);
+      if (!config || typeof config !== "object" || Array.isArray(config))
+        throw new Error();
+      const obj = config as Record<string, unknown>;
+      if (
+        obj.version !== 1 ||
+        !Array.isArray(obj.exclude) ||
+        Object.keys(obj).some((k) => k !== "version" && k !== "exclude")
+      )
+        throw new Error();
+      const validIds = new Set([...checks, ...available].map((c) => c.id));
+      if (
+        obj.exclude.some((id) => typeof id !== "string" || !validIds.has(id)) ||
+        new Set(obj.exclude).size !== obj.exclude.length
+      )
+        throw new Error();
+      excludedIds = obj.exclude as string[];
+    } catch {
+      throw new Error(
+        "Invalid or unreadable .devstack-doctor.json configuration.",
+      );
+    }
+  }
+  const selected = available.filter((c) => !excludedIds.includes(c.id));
+  let pkg: Record<string, unknown> | undefined;
+  try {
+    const v: unknown = JSON.parse(read("package.json") ?? "");
+    if (v && typeof v === "object" && !Array.isArray(v))
+      pkg = v as Record<string, unknown>;
+  } catch {
+    /* invalid JSON is handled by a check */
+  }
+  const ctx = { has, read, pkg };
+  const findings: Finding[] = [],
+    failed: string[] = [],
+    passedIds: string[] = [],
+    skippedIds: string[] = [];
+  for (const c of selected) {
+    try {
+      const result = c.run(ctx);
+      if (result === null) skippedIds.push(c.id);
+      else if (result === true)
+        findings.push({
+          id: c.id,
+          description: c.description,
+          severity: c.severity,
+          remedy: c.remedy,
+        });
+      else if (result === false) passedIds.push(c.id);
+      else failed.push(c.id);
+    } catch {
+      failed.push(c.id);
+    }
+  }
+  return {
+    version: "0.1.0",
+    checks: selected.length,
+    technologies: detectTechnologies(ctx),
+    excludedIds,
+    passed: passedIds.length,
+    skipped: skippedIds.length,
+    passedIds,
+    skippedIds,
+    failed,
+    score: Math.max(
+      0,
+      100 -
+        findings.reduce(
+          (n, f) =>
+            n + { error: 15, warning: 5, recommendation: 1 }[f.severity],
+          0,
+        ),
+    ),
+    findings,
+  };
+}

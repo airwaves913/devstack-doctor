@@ -1,0 +1,315 @@
+import type { Check, Context, Severity } from "../core/types.js";
+const check = (
+  id: string,
+  description: string,
+  severity: Severity,
+  remedy: string,
+  run: Check["run"],
+): Check => ({ id, description, severity, remedy, run });
+const scripts = (c: Context) =>
+  (c.pkg?.scripts && typeof c.pkg.scripts === "object"
+    ? c.pkg.scripts
+    : {}) as Record<string, unknown>;
+const textCheck =
+  (file: string, pattern: RegExp) =>
+  (c: Context): boolean | null => {
+    const s = c.read(file);
+    return s === undefined ? null : pattern.test(s);
+  };
+const field = (c: Context, key: string) => c.pkg?.[key];
+const dependencies = (c: Context): Record<string, unknown> => ({
+  ...(c.pkg?.dependencies && typeof c.pkg.dependencies === "object"
+    ? c.pkg.dependencies
+    : {}),
+  ...(c.pkg?.devDependencies && typeof c.pkg.devDependencies === "object"
+    ? c.pkg.devDependencies
+    : {}),
+});
+export const checks: Check[] = [
+  check(
+    "DOC-001",
+    "README is missing",
+    "recommendation",
+    "Add a README describing setup.",
+    (c) => !c.has("README.md"),
+  ),
+  check(
+    "GIT-001",
+    ".gitignore is missing",
+    "warning",
+    "Add a .gitignore.",
+    (c) => !c.has(".gitignore"),
+  ),
+  check(
+    "GIT-002",
+    "node_modules is not ignored",
+    "warning",
+    "Add node_modules/ to .gitignore.",
+    (c) => {
+      if (!c.has("package.json")) return null;
+      const s = c.read(".gitignore");
+      return s === undefined
+        ? null
+        : !/(^|\n)\s*\/?node_modules\/?\s*$/m.test(s);
+    },
+  ),
+  check(
+    "GIT-003",
+    ".env is not ignored",
+    "warning",
+    "Ignore .env files.",
+    (c) => {
+      if (!c.has(".env")) return null;
+      const s = c.read(".gitignore");
+      return s === undefined ? null : !/(^|\n)\s*\/?\.env\*?\s*$/m.test(s);
+    },
+  ),
+  check(
+    "NODE-001",
+    "package.json is invalid JSON or not an object",
+    "error",
+    "Correct package.json.",
+    (c) => (c.read("package.json") === undefined ? null : !c.pkg),
+  ),
+  check(
+    "NODE-002",
+    "package.json has no test script",
+    "recommendation",
+    "Add a test script.",
+    (c) => (c.pkg ? !scripts(c).test : null),
+  ),
+  check(
+    "NODE-003",
+    "package.json has no build script",
+    "recommendation",
+    "Add a build script if needed.",
+    (c) => (c.pkg ? !scripts(c).build : null),
+  ),
+  check(
+    "NODE-004",
+    "No lockfile found",
+    "recommendation",
+    "Commit your package manager lockfile.",
+    (c) =>
+      c.pkg
+        ? !c.has("package-lock.json") &&
+          !c.has("npm-shrinkwrap.json") &&
+          !c.has("yarn.lock") &&
+          !c.has("pnpm-lock.yaml")
+        : null,
+  ),
+  check(
+    "NODE-005",
+    "Package scripts is not an object",
+    "error",
+    "Use an object mapping script names to commands.",
+    (c) =>
+      c.pkg && field(c, "scripts") !== undefined
+        ? typeof field(c, "scripts") !== "object" ||
+          field(c, "scripts") === null ||
+          Array.isArray(field(c, "scripts"))
+        : null,
+  ),
+  check(
+    "NODE-006",
+    "Package dependencies is not an object",
+    "error",
+    "Use an object mapping package names to versions.",
+    (c) =>
+      c.pkg && field(c, "dependencies") !== undefined
+        ? typeof field(c, "dependencies") !== "object" ||
+          field(c, "dependencies") === null ||
+          Array.isArray(field(c, "dependencies"))
+        : null,
+  ),
+  check(
+    "NODE-007",
+    "Package devDependencies is not an object",
+    "error",
+    "Use an object mapping package names to versions.",
+    (c) =>
+      c.pkg && field(c, "devDependencies") !== undefined
+        ? typeof field(c, "devDependencies") !== "object" ||
+          field(c, "devDependencies") === null ||
+          Array.isArray(field(c, "devDependencies"))
+        : null,
+  ),
+  check(
+    "NODE-008",
+    "Package private field is not boolean",
+    "warning",
+    "Set private to true or false.",
+    (c) =>
+      c.pkg && field(c, "private") !== undefined
+        ? typeof field(c, "private") !== "boolean"
+        : null,
+  ),
+  check(
+    "NODE-009",
+    "Package type is invalid",
+    "error",
+    "Set type to module or commonjs.",
+    (c) =>
+      c.pkg && field(c, "type") !== undefined
+        ? !["module", "commonjs"].includes(String(field(c, "type")))
+        : null,
+  ),
+  check(
+    "NODE-010",
+    "Package version is not a string",
+    "error",
+    "Use a semantic version string.",
+    (c) =>
+      c.pkg && field(c, "version") !== undefined
+        ? typeof field(c, "version") !== "string"
+        : null,
+  ),
+  check(
+    "NODE-011",
+    "Package name is not a string",
+    "error",
+    "Use a valid npm package name.",
+    (c) =>
+      c.pkg && field(c, "name") !== undefined
+        ? typeof field(c, "name") !== "string"
+        : null,
+  ),
+  check(
+    "DOCKER-001",
+    "Dockerfile has no .dockerignore",
+    "warning",
+    "Add .dockerignore to exclude local files from the build context.",
+    (c) => (c.has("Dockerfile") ? !c.has(".dockerignore") : null),
+  ),
+  check(
+    "DOCKER-002",
+    "Dockerfile has no USER instruction",
+    "recommendation",
+    "Consider specifying a non-root USER.",
+    (c) => {
+      const s = c.read("Dockerfile");
+      return s === undefined ? null : !/^\s*USER\s+/im.test(s);
+    },
+  ),
+  check(
+    "DOCKER-003",
+    "Dockerfile uses latest image tag",
+    "recommendation",
+    "Pin base images to a reviewed version or digest.",
+    textCheck("Dockerfile", /^\s*FROM\s+\S+:latest(?:\s|$)/im),
+  ),
+  check(
+    "DOCKER-004",
+    "Dockerfile explicitly uses root user",
+    "warning",
+    "Use a non-root runtime user where possible.",
+    textCheck("Dockerfile", /^\s*USER\s+(?:root|0)(?:\s|$)/im),
+  ),
+  check(
+    "DOCKER-005",
+    "Dockerfile copies local environment files",
+    "warning",
+    "Avoid copying secret-bearing environment files into images.",
+    textCheck("Dockerfile", /^\s*(?:COPY|ADD)\s+\.env(?:\s|$)/im),
+  ),
+  check(
+    "ENV-001",
+    "Environment file exists without an example",
+    "recommendation",
+    "Provide a secret-free .env.example.",
+    (c) => (c.has(".env") ? !c.has(".env.example") : null),
+  ),
+  check(
+    "SEC-001",
+    "Example environment contains a private key",
+    "warning",
+    "Remove private key material and rotate any exposed key.",
+    textCheck(
+      ".env.example",
+      /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
+    ),
+  ),
+  check(
+    "SEC-002",
+    "Example environment contains an AWS access key",
+    "warning",
+    "Remove the credential and rotate it if real.",
+    textCheck(".env.example", /\bAKIA[0-9A-Z]{16}\b/),
+  ),
+  check(
+    "SEC-003",
+    "Example environment contains a GitHub token",
+    "warning",
+    "Remove the credential and revoke it if real.",
+    textCheck(".env.example", /\bghp_[A-Za-z0-9]{36}\b/),
+  ),
+  check(
+    "TS-001",
+    "TypeScript dependency has no tsconfig.json",
+    "recommendation",
+    "Add a TypeScript configuration when compiling TypeScript.",
+    (c) =>
+      c.pkg && dependencies(c).typescript ? !c.has("tsconfig.json") : null,
+  ),
+  check(
+    "PY-001",
+    "Python project has no dependency specification",
+    "recommendation",
+    "Document dependencies in pyproject.toml or requirements.txt.",
+    (c) =>
+      c.has("app.py") || c.has("main.py")
+        ? !c.has("pyproject.toml") &&
+          !c.has("requirements.txt") &&
+          !c.has("Pipfile")
+        : null,
+  ),
+  check(
+    "WEB-001",
+    "Vite project has no build script",
+    "warning",
+    "Add a Vite build script.",
+    (c) => (c.pkg && dependencies(c).vite ? !scripts(c).build : null),
+  ),
+  check(
+    "WEB-002",
+    "Next.js project has no build script",
+    "warning",
+    "Add a Next.js build script.",
+    (c) => (c.pkg && dependencies(c).next ? !scripts(c).build : null),
+  ),
+  check(
+    "DOC-002",
+    "Public npm package has no license field",
+    "recommendation",
+    "Specify an SPDX license identifier.",
+    (c) =>
+      c.pkg && field(c, "private") !== true ? !field(c, "license") : null,
+  ),
+  check(
+    "DOC-003",
+    "Public npm package has no description",
+    "recommendation",
+    "Describe the package in package.json.",
+    (c) =>
+      c.pkg && field(c, "private") !== true ? !field(c, "description") : null,
+  ),
+  check(
+    "GIT-004",
+    "Local private key file exists in project root",
+    "warning",
+    "Move private keys outside the project and verify they are not tracked.",
+    (c) => c.has("id_rsa") || c.has("id_ed25519"),
+  ),
+  check(
+    "DOCKER-006",
+    "Docker Compose enables privileged mode",
+    "warning",
+    "Remove privileged mode or document why it is necessary.",
+    (c) => {
+      const s = c.read("compose.yaml") ?? c.read("docker-compose.yml");
+      return s === undefined
+        ? null
+        : /^\s*privileged:\s*true\s*(?:#.*)?$/im.test(s);
+    },
+  ),
+];

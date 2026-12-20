@@ -1,0 +1,89 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { scan, checks } from "../dist/core.js";
+const safe = {
+  "DOC-001": { "README.md": "# Example" },
+  "GIT-001": { ".gitignore": "dist/" },
+  "GIT-002": { "package.json": "{}", ".gitignore": "node_modules/" },
+  "GIT-003": { ".env": "X=x", ".gitignore": ".env" },
+  "NODE-001": { "package.json": "{}" },
+  "NODE-002": { "package.json": '{"scripts":{"test":"test"}}' },
+  "NODE-003": { "package.json": '{"scripts":{"build":"build"}}' },
+  "NODE-004": { "package.json": "{}", "package-lock.json": "{}" },
+  "NODE-005": { "package.json": '{"scripts":{}}' },
+  "NODE-006": { "package.json": '{"dependencies":{}}' },
+  "NODE-007": { "package.json": '{"devDependencies":{}}' },
+  "NODE-008": { "package.json": '{"private":true}' },
+  "NODE-009": { "package.json": '{"type":"module"}' },
+  "NODE-010": { "package.json": '{"version":"1.0.0"}' },
+  "NODE-011": { "package.json": '{"name":"example"}' },
+  "DOCKER-001": { Dockerfile: "FROM node:22", ".dockerignore": ".env" },
+  "DOCKER-002": { Dockerfile: "FROM node:22\nUSER node" },
+  "DOCKER-003": { Dockerfile: "FROM node:22" },
+  "DOCKER-004": { Dockerfile: "USER node" },
+  "DOCKER-005": { Dockerfile: "COPY src /app/src" },
+  "ENV-001": { ".env": "X=x", ".env.example": "X=placeholder" },
+  "SEC-001": { ".env.example": "KEY=placeholder" },
+  "SEC-002": { ".env.example": "KEY=placeholder" },
+  "SEC-003": { ".env.example": "TOKEN=placeholder" },
+  "TS-001": {
+    "package.json": '{"devDependencies":{"typescript":"1"}}',
+    "tsconfig.json": "{}",
+  },
+  "PY-001": { "main.py": "pass", "requirements.txt": "requests" },
+  "WEB-001": {
+    "package.json":
+      '{"devDependencies":{"vite":"1"},"scripts":{"build":"vite build"}}',
+  },
+  "WEB-002": {
+    "package.json":
+      '{"dependencies":{"next":"1"},"scripts":{"build":"next build"}}',
+  },
+  "DOC-002": { "package.json": '{"license":"MIT"}' },
+  "DOC-003": { "package.json": '{"description":"Example"}' },
+  "GIT-004": {},
+  "DOCKER-006": {
+    "compose.yaml": "services:\n  app:\n    privileged: false\n",
+  },
+};
+test("every check has a non-triggering example", () => {
+  assert.equal(Object.keys(safe).length, checks.length);
+  for (const check of checks) {
+    assert(Object.hasOwn(safe, check.id), check.id);
+    const dir = mkdtempSync(join(tmpdir(), "doctor-safe-"));
+    try {
+      for (const [name, content] of Object.entries(safe[check.id]))
+        writeFileSync(join(dir, name), content);
+      const r = scan(dir, { checks: [check] });
+      assert.equal(r.passed, 1, check.id);
+      assert.equal(r.findings.length, 0, check.id);
+      assert.equal(r.failed.length, 0, check.id);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+test("content checks skip missing files rather than passing or reporting", () => {
+  const ids = [
+    "NODE-001",
+    "DOCKER-002",
+    "DOCKER-003",
+    "DOCKER-004",
+    "DOCKER-005",
+    "SEC-001",
+    "SEC-002",
+    "SEC-003",
+    "DOCKER-006",
+  ];
+  const dir = mkdtempSync(join(tmpdir(), "doctor-skips-"));
+  try {
+    const r = scan(dir, { checks: checks.filter((c) => ids.includes(c.id)) });
+    assert.deepEqual(new Set(r.skippedIds), new Set(ids));
+    assert.equal(r.findings.length, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -1,0 +1,39 @@
+{
+  "name": "devstack-doctor",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "devstack-doctor": "dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "lint": "eslint src tests scripts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "coverage": "npm run build && node --experimental-test-coverage --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.76.0"
+  },
+  "description": "Local diagnostics for software project configuration.",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    "./core": "./dist/core.js"
+  }
+}

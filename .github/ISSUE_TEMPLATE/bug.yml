@@ -1,0 +1,11 @@
+name: Bug report
+description: Report reproducible incorrect behavior
+title: "[Bug]: "
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction, expected behavior, and actual behavior
+      description: Include tool and OS versions. Remove secrets and private files.
+    validations:
+      required: true

@@ -1,0 +1,208 @@
+import { test } from "node:test";
+import { strict as assert } from "node:assert";
+import {
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  existsSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fix } from "../dist/fix.js";
+import { markdown, sarif } from "../dist/reporters.js";
+const cli = resolve("dist/cli.js");
+function fixture(fn) {
+  const p = mkdtempSync(join(tmpdir(), "doctor-cli-"));
+  try {
+    return fn(p);
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+}
+function run(p, ...args) {
+  return spawnSync(process.execPath, [cli, ...args], {
+    cwd: p,
+    encoding: "utf8",
+  });
+}
+test("fix dry run creates nothing and fix only creates once", () =>
+  fixture((p) => {
+    let r = run(p, "fix", "--dry-run");
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /Would create/);
+    assert(!existsSync(join(p, ".gitignore")));
+    r = run(p, "fix");
+    assert.equal(r.status, 0);
+    assert.match(readFileSync(join(p, ".gitignore"), "utf8"), /node_modules\//);
+    writeFileSync(join(p, ".gitignore"), "custom");
+    r = run(p, "fix");
+    assert.match(r.stdout, /already exists/);
+    assert.equal(readFileSync(join(p, ".gitignore"), "utf8"), "custom");
+  }));
+test("fix refuses an existing dangling symlink", (t) =>
+  fixture((p) => {
+    try {
+      symlinkSync(join(p, "missing"), join(p, ".gitignore"));
+    } catch (e) {
+      if (e.code === "EPERM" || e.code === "EACCES") {
+        t.skip("symlink creation not permitted");
+        return;
+      }
+      throw e;
+    }
+    assert.equal(fix(p, false).status, "skipped");
+    assert(!existsSync(join(p, "missing")));
+  }));
+test("fix refuses nonexistent root and invalid arguments", () =>
+  fixture((p) => {
+    assert.equal(fix(join(p, "missing"), false).status, "error");
+    assert.equal(run(p, "fix", "--unknown").status, 2);
+    assert.equal(run(p, "scan", "--format", "invalid").status, 2);
+    assert.equal(run(p, "scan", "--json", "--format", "sarif").status, 2);
+  }));
+test("report formats preserve findings and map severity", () =>
+  fixture((p) => {
+    writeFileSync(join(p, "package.json"), "{");
+    let r = run(p, "scan", "--format", "sarif");
+    assert.equal(r.status, 1);
+    const s = JSON.parse(r.stdout);
+    assert.equal(s.version, "2.1.0");
+    assert.equal(s.runs[0].tool.driver.rules.length, 32);
+    assert(
+      s.runs[0].results.some(
+        (x) => x.ruleId === "NODE-001" && x.level === "error",
+      ),
+    );
+    r = run(p, "scan", "--format", "markdown");
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /# DevStack Doctor report/);
+    assert.match(r.stdout, /NODE-001/);
+    r = run(p, "scan", "--json");
+    assert.equal(JSON.parse(r.stdout).checks, 32);
+    assert.equal(run(p, "scan", "--format", "json").stdout, r.stdout);
+  }));
+test("report rendering escapes markdown and does not invent locations", () => {
+  const r = {
+    version: "0.1.0",
+    checks: 1,
+    passed: 0,
+    skipped: 0,
+    score: 99,
+    technologies: [],
+    excludedIds: [],
+    failed: [],
+    findings: [
+      {
+        id: "X",
+        severity: "recommendation",
+        description: "<tag> | *bad*",
+        remedy: "Use `safe`",
+      },
+    ],
+  };
+  assert.match(markdown(r), /\\<tag\\> \\|/);
+  const s = sarif(r);
+  assert.equal(s.runs[0].results[0].level, "note");
+  assert(!("locations" in s.runs[0].results[0]));
+  assert.match(markdown({ ...r, findings: [] }), /No findings/);
+});
+test("strict exit code includes warnings, ordinary scan does not", () =>
+  fixture((p) => {
+    writeFileSync(join(p, "README.md"), "ok");
+    const regular = run(p, "scan");
+    const strict = run(p, "scan", "--strict");
+    assert.equal(regular.status, 0);
+    assert.equal(strict.status, 1);
+  }));
+test("help, version and check listing work", () =>
+  fixture((p) => {
+    assert.match(run(p, "--help").stdout, /--format/);
+    assert.match(run(p, "--version").stdout, /0\.1\.0/);
+    assert.match(run(p, "list-checks").stdout, /NODE-001/);
+  }));
+
+test("technology detection and Next.js filter are reflected in reports", () =>
+  fixture((p) => {
+    writeFileSync(
+      join(p, "package.json"),
+      JSON.stringify({
+        dependencies: { next: "1", react: "1" },
+        devDependencies: { vite: "1" },
+      }),
+    );
+    const all = JSON.parse(run(p, "scan", "--json").stdout);
+    assert(all.technologies.includes("Next.js"));
+    assert(all.technologies.includes("React"));
+    assert(all.technologies.includes("Vite"));
+    assert(all.findings.some((f) => f.id === "WEB-001"));
+    const filtered = JSON.parse(
+      run(p, "scan", "--framework", "nextjs", "--json").stdout,
+    );
+    assert(!filtered.findings.some((f) => f.id === "WEB-001"));
+    assert(filtered.findings.some((f) => f.id === "WEB-002"));
+    assert.equal(filtered.checks, all.checks - 1);
+    assert.match(run(p, "scan", "--verbose").stdout, /Passed:/);
+    assert.equal(run(p, "scan", "--framework", "unknown").status, 2);
+  }));
+
+test("init creates usable configuration, exclusions are visible and files are not overwritten", () =>
+  fixture((p) => {
+    const first = run(p, "init");
+    assert.equal(first.status, 0);
+    const config = join(p, ".devstack-doctor.json");
+    assert.deepEqual(JSON.parse(readFileSync(config, "utf8")), {
+      version: 1,
+      exclude: [],
+    });
+    writeFileSync(config, JSON.stringify({ version: 1, exclude: ["GIT-001"] }));
+    const out = run(p, "scan", "--json");
+    assert.equal(out.status, 0);
+    const report = JSON.parse(out.stdout);
+    assert.deepEqual(report.excludedIds, ["GIT-001"]);
+    assert(!report.findings.some((f) => f.id === "GIT-001"));
+    assert.match(run(p, "scan").stdout, /Excluded: GIT-001/);
+    assert.match(
+      run(p, "scan", "--format", "markdown").stdout,
+      /Excluded rules: GIT-001/,
+    );
+    assert.deepEqual(
+      JSON.parse(run(p, "scan", "--format", "sarif").stdout).runs[0].properties
+        .excludedIds,
+      ["GIT-001"],
+    );
+    assert.equal(run(p, "init").status, 2);
+    assert.deepEqual(JSON.parse(readFileSync(config, "utf8")).exclude, [
+      "GIT-001",
+    ]);
+  }));
+test("invalid, oversized, and symlinked configuration fails closed without leaking contents", (t) =>
+  fixture((p) => {
+    const config = join(p, ".devstack-doctor.json");
+    for (const data of [
+      "secret not json",
+      JSON.stringify({ version: 1, exclude: ["UNKNOWN"] }),
+      JSON.stringify({ version: 1, exclude: ["GIT-001", "GIT-001"] }),
+      "x".repeat(1048577),
+    ]) {
+      writeFileSync(config, data);
+      const r = run(p, "scan", "--json");
+      assert.equal(r.status, 2);
+      assert.equal(r.stdout, "");
+      assert(!r.stderr.includes("secret not json"));
+    }
+    rmSync(config);
+    try {
+      symlinkSync(join(p, "missing"), config);
+    } catch (e) {
+      if (e.code === "EPERM" || e.code === "EACCES") {
+        t.skip("symlink creation not permitted");
+        return;
+      }
+      throw e;
+    }
+    assert.equal(run(p, "scan", "--json").status, 2);
+    assert.equal(run(p, "init").status, 2);
+  }));

@@ -1,0 +1,11 @@
+name: Feature request
+description: Suggest a useful improvement
+title: "[Feature]: "
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and proposed outcome
+      description: Describe the user need, alternatives, and acceptance criteria.
+    validations:
+      required: true

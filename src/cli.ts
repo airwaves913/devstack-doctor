@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+import { scan, checks } from "./core.js";
+import { markdown, sarif } from "./reporters.js";
+import { fix } from "./fix.js";
+import { init } from "./init.js";
+const args = process.argv.slice(2);
+const command = args[0]?.startsWith("-") ? "scan" : (args.shift() ?? "scan");
+const usage =
+  "devstack-doctor [scan] [--json | --format json|markdown|sarif] [--strict] [--verbose] [--framework nextjs]\ndevstack-doctor fix [--dry-run]\ndevstack-doctor init\ndevstack-doctor list-checks\ndevstack-doctor --version";
+if ((args.length === 1 && args[0] === "--help") || command === "help") {
+  console.log(usage);
+  process.exit(0);
+}
+if (command === "scan" && args.length === 1 && args[0] === "--version") {
+  console.log("0.1.0");
+  process.exit(0);
+}
+if (command === "list-checks" && args.length === 0) {
+  for (const c of checks)
+    console.log(`${c.id} [${c.severity}] ${c.description}`);
+  process.exit(0);
+}
+if (
+  command === "fix" &&
+  (args.length === 0 || (args.length === 1 && args[0] === "--dry-run"))
+) {
+  const result = fix(process.cwd(), args.includes("--dry-run"));
+  console.log(result.message);
+  if (result.status === "error") process.exitCode = 2;
+  process.exit();
+}
+if (command === "init" && args.length === 0) {
+  const result = init(process.cwd());
+  console.log(result.message);
+  if (!result.ok) process.exitCode = 2;
+  process.exit();
+}
+let format = "text",
+  strict = false,
+  verbose = false,
+  framework: string | undefined,
+  formatSelected = false,
+  invalid = command !== "scan";
+for (let i = 0; i < args.length; i++) {
+  const arg = args[i];
+  if (arg === "--strict" && !strict) strict = true;
+  else if (arg === "--verbose" && !verbose) verbose = true;
+  else if (arg === "--framework" && !framework && i + 1 < args.length) {
+    framework = args[++i];
+    if (framework !== "nextjs") invalid = true;
+  } else if (arg === "--json" && !formatSelected) {
+    format = "json";
+    formatSelected = true;
+  } else if (arg === "--format" && !formatSelected && i + 1 < args.length) {
+    format = args[++i];
+    formatSelected = true;
+    if (!["json", "markdown", "sarif"].includes(format)) invalid = true;
+  } else invalid = true;
+}
+if (invalid) {
+  console.error(`Unsupported command or option.\n${usage}`);
+  process.exit(2);
+}
+let result: ReturnType<typeof scan>;
+try {
+  result = scan(
+    process.cwd(),
+    framework ? { checks: checks.filter((c) => c.id !== "WEB-001") } : {},
+  );
+} catch {
+  console.error(
+    "Unable to scan project: check the project directory and configuration.",
+  );
+  process.exit(2);
+}
+if (format === "json") console.log(JSON.stringify(result, null, 2));
+else if (format === "markdown") process.stdout.write(markdown(result));
+else if (format === "sarif")
+  console.log(JSON.stringify(sarif(result), null, 2));
+else {
+  console.log(
+    `DevStack Doctor — health ${result.score}/100\n${result.checks} checks: ${result.passed} passed, ${result.findings.length} findings, ${result.skipped} skipped, ${result.failed.length} failed\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
+  );
+  if (result.excludedIds.length)
+    console.log(`Excluded: ${result.excludedIds.join(", ")}`);
+  if (verbose) {
+    console.log(`Passed: ${result.passedIds.join(", ") || "none"}`);
+    console.log(`Skipped: ${result.skippedIds.join(", ") || "none"}`);
+  }
+  for (const f of result.findings)
+    console.log(
+      `\n${f.severity.toUpperCase()} ${f.id}: ${f.description}\n  ${f.remedy}`,
+    );
+}
+if (result.failed.length) {
+  console.error(`Checks failed to execute: ${result.failed.join(", ")}`);
+  process.exitCode = 2;
+} else if (
+  result.findings.some(
+    (f) => f.severity === "error" || (strict && f.severity === "warning"),
+  )
+)
+  process.exitCode = 1;

@@ -1,0 +1,69 @@
+# DevStack Doctor
+
+**Diagnose your stack before your stack breaks.**
+
+DevStack Doctor is an early local CLI that inspects selected project configuration files, reports potential problems, and suggests next steps. It does not run project scripts, upload project data, or call a paid API. It is not a complete security audit or production-ready release.
+
+## Run locally
+
+Requires Node.js 20.19 or newer and npm. From this source directory:
+
+```sh
+npm ci
+npm test
+npm run build
+```
+
+In the project to inspect, run `node /absolute/path/to/devstack-doctor/dist/cli.js scan`. On Windows use the appropriate absolute path. The npm package is not published; `npx devstack-doctor` should only be used after a verified release.
+
+Example output from a project with an absent ignore file:
+
+```text
+DevStack Doctor — health 95/100
+32 checks: 2 passed, 1 findings, 29 skipped, 0 failed
+Technologies: none detected
+
+WARNING GIT-001: .gitignore is missing
+  Add a .gitignore.
+```
+
+Counts vary with the project. Checks are heuristic and can miss problems or produce false positives.
+
+## Commands
+
+| Command                                     | Behavior                                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------- |
+| `devstack-doctor` or `devstack-doctor scan` | Scan the current directory.                                                 |
+| `scan --json` or `scan --format json`       | JSON report.                                                                |
+| `scan --format markdown`                    | Markdown report.                                                            |
+| `scan --format sarif`                       | SARIF 2.1.0 report, currently without source locations.                     |
+| `scan --strict`                             | Fail on warnings as well as errors.                                         |
+| `scan --verbose`                            | Include passed and skipped rule IDs in text output.                         |
+| `scan --framework nextjs`                   | Run general checks and the Next.js check, omitting the Vite-specific check. |
+| `fix --dry-run`                             | Preview the currently supported fix.                                        |
+| `fix`                                       | Explicitly apply that fix.                                                  |
+| `list-checks`, `--help`, `--version`        | List rules or show CLI information.                                         |
+
+Exit code 0 means no error findings; 1 means an error finding or, with `--strict`, a warning; 2 means invalid input or a check execution failure. Redirect standard output to a file to save a report. A `failed` check was not successfully evaluated; do not treat it as a pass.
+
+The only fix creates a missing `.gitignore` with `node_modules/`, `.env` and `.env.local`; the implementation checks for existing entries, including symlinks, and requests exclusive creation. Windows and concurrent filesystem changes can still introduce race conditions. It does not remove previously tracked files from Git or guarantee all secret files are ignored. Review the file and your Git status afterwards.
+
+The health score starts at 100 and subtracts 15 per error, 5 per warning and 1 per recommendation, with a minimum of 0. Skipped and failed checks do not change the score; inspect their counts. The score is a rough indicator, not a security rating.
+
+## Configuration
+
+`devstack-doctor init` creates `.devstack-doctor.json` with `{"version": 1, "exclude": []}`. Add built-in check IDs to `exclude` to suppress them intentionally. Excluded IDs are included in every report and printed in text output; an invalid, unknown, symlinked or unreadable configuration stops the scan with exit code 2. A project can contain this file, so review exclusions when scanning untrusted input.
+
+## Scope and security
+
+The 32 current checks cover selected README, Git, npm, Docker, Python, TypeScript, Vite, Next.js and environment-file conventions. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; detection does not imply dedicated checks exist for each.
+
+Files are read through a bounded interface that rejects traversal and checks path components for symlinks. There are filesystem time-of-check/time-of-use races, particularly where `O_NOFOLLOW` is unavailable or a parent directory changes concurrently. Do not scan projects while an untrusted process can alter them. Missing-file checks can report inaccessible or symlinked paths as missing. Git ignore handling is approximate, not a full Git pattern parser. Rules may produce false positives. A high score is not evidence that a project is secure.
+
+## Integration and contribution
+
+For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. SARIF results currently have no source locations. The repository has CI configuration and a manually gated initial publishing workflow; neither has yet been verified on GitHub. See [releasing](docs/releasing.md).
+
+Trusted code can supply custom checks through the programmatic API; checks are not sandboxed or automatically discovered in scanned projects. See [writing checks](docs/writing-checks.md), [contributing](CONTRIBUTING.md), [architecture](ARCHITECTURE.md), [security policy](SECURITY.md), and the [roadmap](ROADMAP.md). The optional [community metrics](docs/community-metrics.md) script uses GitHub only when explicitly run.
+
+Licensed under [MIT](LICENSE).
