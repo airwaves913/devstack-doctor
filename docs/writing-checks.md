@@ -20,3 +20,5 @@ console.log(report.findings);
 ```
 
 Only run checks from trusted code: JavaScript check functions are not sandboxed. Check exceptions are contained and their IDs are reported in `failed`; exception text is not emitted. A failed check is not a pass. Duplicate IDs are rejected. The CLI currently runs built-ins only.
+
+A complete runnable example is available in [`examples/example-check.mjs`](../examples/example-check.mjs), with a test in [`tests/example.test.mjs`](../tests/example.test.mjs). After `npm run build`, run `node examples/example-check.mjs /path/to/project` to execute just that example rule.
