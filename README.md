@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: airwaves913/devstack-doctor
-          ref: e1237c9a633d3d4074151be76eb918b8f97b5f78
+          ref: f3c9b54e83dfc4663e7a3c0066e1903b175d207d
           path: .devstack-doctor-tool
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -92,7 +92,7 @@ jobs:
       - run: node .devstack-doctor-tool/dist/cli.js scan --strict --format sarif > doctor.sarif
 ```
 
-The report is written in the runner workspace; uploading it is a separate step. The pinned example uses an earlier snapshot without locations. In current builds, only selected checks include locations, so other results may not appear as code-scanning alerts. When locations are present, SARIF includes the absolute project-root URI to resolve relative paths; review this metadata before sharing the report.
+The report is written in the runner workspace; uploading it is a separate step. The pinned snapshot includes locations for selected checks only, so other results may not appear as code-scanning alerts. When locations are present, SARIF includes the absolute project-root URI to resolve relative paths; review this metadata before sharing the report.
 
 ### Report examples
 
