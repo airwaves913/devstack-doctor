@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Use singular and plural finding counts in human-readable reports and test severity ordering without color.
+
 - Exercise report and error-path redaction end to end using synthetic project data.
 
 - Avoid excessive Dockerfile scan time on long sequences of blank lines and keep instruction matching within a line.

@@ -4,6 +4,8 @@ import { markdown, sarif } from "./reporters.js";
 import { fix } from "./fix.js";
 import { init } from "./init.js";
 import { severityLabel, shouldColor } from "./utils/color.js";
+const count = (value: number, noun: string) =>
+  `${value} ${noun}${value === 1 ? "" : "s"}`;
 function main(): void {
   const args = process.argv.slice(2);
   const command = args[0]?.startsWith("-") ? "scan" : (args.shift() ?? "scan");
@@ -94,7 +96,7 @@ function main(): void {
     console.log(JSON.stringify(sarif(result, process.cwd()), null, 2));
   else {
     console.log(
-      `DevStack Doctor — health ${result.score}/100\n${result.checks} checks: ${result.executed} executed, ${result.passed} passed, ${result.findings.length} findings, ${result.skipped} skipped, ${result.failed.length} failed\nFindings: ${result.counts.errors} errors, ${result.counts.warnings} warnings, ${result.counts.recommendations} recommendations\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
+      `DevStack Doctor — health ${result.score}/100\n${count(result.checks, "check")}: ${result.executed} executed, ${result.passed} passed, ${count(result.findings.length, "finding")}, ${result.skipped} skipped, ${result.failed.length} failed\nFindings: ${count(result.counts.errors, "error")}, ${count(result.counts.warnings, "warning")}, ${count(result.counts.recommendations, "recommendation")}\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
     );
     if (result.framework)
       console.log(`Framework selection: ${result.framework}`);

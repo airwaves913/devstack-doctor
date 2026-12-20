@@ -20,8 +20,8 @@ Example output from a project with an absent ignore file:
 
 ```text
 DevStack Doctor — health 95/100
-48 checks: 3 executed, 2 passed, 1 findings, 45 skipped, 0 failed
-Findings: 0 errors, 1 warnings, 0 recommendations
+48 checks: 3 executed, 2 passed, 1 finding, 45 skipped, 0 failed
+Findings: 0 errors, 1 warning, 0 recommendations
 Technologies: none detected
 
 WARNING GIT-001: .gitignore is missing

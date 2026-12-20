@@ -164,6 +164,34 @@ test("strict exit code includes warnings, ordinary scan does not", () =>
     assert.equal(regular.status, 0);
     assert.equal(strict.status, 1);
   }));
+test("redirected reports identify severity without color and prioritize errors", () =>
+  fixture((p) => {
+    writeFileSync(join(p, "package.json"), "{");
+    const text = run(p, "scan");
+    assert.equal(text.status, 1);
+    assert.equal(
+      (text.stdout + text.stderr).includes(String.fromCharCode(27)),
+      false,
+    );
+    assert.match(text.stdout, /Findings: 1 error, 1 warning, 1 recommendation/);
+    const positions = [
+      "ERROR NODE-001",
+      "WARNING GIT-001",
+      "RECOMMENDATION DOC-001",
+    ].map((s) => text.stdout.indexOf(s));
+    assert(positions.every((p) => p >= 0));
+    assert(positions[0] < positions[1] && positions[1] < positions[2]);
+    const report = run(p, "scan", "--format", "markdown");
+    assert.equal(report.status, 1);
+    assert.match(
+      report.stdout,
+      /Findings: 1 error · 1 warning · 1 recommendation/,
+    );
+    assert.equal(
+      (report.stdout + report.stderr).includes(String.fromCharCode(27)),
+      false,
+    );
+  }));
 test("help, version and check listing work", () =>
   fixture((p) => {
     assert.match(run(p, "--help").stdout, /--format/);

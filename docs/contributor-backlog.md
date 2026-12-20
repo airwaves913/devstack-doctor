@@ -265,10 +265,10 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 27. Improve non-color output and screen-reader ordering
 
 - Labels: `accessibility`
-- Problem: Terminal output lacks an accessibility-focused review.
-- Expected result: Ensure useful labels and consistent ordering with and without color.
+- Problem: Severity labels and ordering are tested without color, but the terminal output has not had a manual screen-reader review.
+- Expected result: Review the CLI with representative screen readers and improve confusing announcements or navigation.
 - Modules: `src/cli.ts, src/reporters.ts`
-- Acceptance criteria: Ensure useful labels and consistent ordering with and without color. Preserve existing behavior outside the change.
+- Acceptance criteria: Document the tested screen-reader and terminal combinations and resolve observed usability issues without relying on color.
 - Difficulty: medium
 - Tests: Snapshot text without ANSI; manual screen-reader review.
 

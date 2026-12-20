@@ -10,6 +10,8 @@ const levels = {
 } as const;
 const escape = (s: string) =>
   s.replace(/[\\`*_{}[\]<>|]/g, "\\$&").replace(/[\r\n]+/g, " ");
+const count = (value: number, noun: string) =>
+  `${value} ${noun}${value === 1 ? "" : "s"}`;
 export function markdown(report: Report): string {
   const lines = [
     "# DevStack Doctor report",
@@ -18,7 +20,7 @@ export function markdown(report: Report): string {
     "",
     `Checks: ${report.checks} · Executed: ${report.executed} · Passed: ${report.passed} · Findings: ${report.findings.length} · Skipped: ${report.skipped} · Failed: ${report.failed.length}`,
     "",
-    `Findings: ${report.counts.errors} errors · ${report.counts.warnings} warnings · ${report.counts.recommendations} recommendations`,
+    `Findings: ${count(report.counts.errors, "error")} · ${count(report.counts.warnings, "warning")} · ${count(report.counts.recommendations, "recommendation")}`,
     "",
     `Technologies: ${report.technologies.map(escape).join(", ") || "none detected"}`,
     "",
