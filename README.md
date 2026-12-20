@@ -20,7 +20,7 @@ Example output from a project with an absent ignore file:
 
 ```text
 DevStack Doctor — health 95/100
-35 checks: 2 passed, 1 findings, 32 skipped, 0 failed
+36 checks: 2 passed, 1 findings, 33 skipped, 0 failed
 Technologies: none detected
 
 WARNING GIT-001: .gitignore is missing
@@ -56,7 +56,7 @@ The health score starts at 100 and subtracts 15 per error, 5 per warning and 1 p
 
 ## Scope and security
 
-The 35 current checks cover selected README, Git, npm, Docker, Python, TypeScript, Vite, Next.js, GitHub Actions and environment-file conventions. GitHub Actions checks inspect at most 32 YAML workflow files of up to 256 KiB each; malformed, aliased, inaccessible or larger inputs cause those checks to be skipped. The environment comparison reports missing example keys as recommendations because they may be optional or provided externally; it does not print names or values. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; detection does not imply dedicated checks exist for each.
+The 36 current checks cover selected README, Git, npm, Docker, Python, TypeScript, Vite, Next.js, GitHub Actions and environment-file conventions. GitHub Actions checks inspect at most 32 YAML workflow files of up to 256 KiB each; malformed, aliased, inaccessible or larger inputs cause those checks to be skipped. The environment comparison reports missing example keys as recommendations because they may be optional or provided externally; it does not print names or values. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; detection does not imply dedicated checks exist for each.
 
 Files are read through a bounded interface that rejects traversal and checks path components for symlinks. There are filesystem time-of-check/time-of-use races, particularly where `O_NOFOLLOW` is unavailable or a parent directory changes concurrently. Do not scan projects while an untrusted process can alter them. Missing-file checks skip paths whose metadata cannot be inspected, paths containing symlinks, and entries of the wrong type; skipped checks do not prove a project is safe. Ignore checks evaluate the root `.gitignore` with Git-style patterns; they do not include global excludes, `.git/info/exclude`, or nested ignore files. Rules may produce false positives. A high score is not evidence that a project is secure.
 

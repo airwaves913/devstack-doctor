@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
+  ["TS-002", { "tsconfig.json": "{ broken" }],
   [
     "ENV-002",
     { ".env.example": "API_URL=placeholder\n", ".env": "OTHER=placeholder\n" },

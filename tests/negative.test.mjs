@@ -5,6 +5,10 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "TS-002": {
+    "tsconfig.json":
+      '{ /* comments */ "compilerOptions": { "strict": true, }, }',
+  },
   "ENV-002": {
     ".env.example": "API_URL=placeholder\n",
     ".env": "export API_URL=example\n",
@@ -208,6 +212,29 @@ test("findings are prioritized by severity while preserving order within each le
       r.findings.map((f) => f.id),
       ["E1", "W1", "W2", "R1"],
     );
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("TypeScript configuration accepts JSONC and BOM while rejecting invalid roots without disclosure", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-ts-"));
+  try {
+    const rule = checks.find((c) => c.id === "TS-002");
+    assert.deepEqual(scan(p, { checks: [rule] }).skippedIds, ["TS-002"]);
+    for (const text of [
+      '\uFEFF{ // comment\n "compilerOptions": { "strict": true, }, }',
+      "{}",
+    ]) {
+      writeFileSync(join(p, "tsconfig.json"), text);
+      assert.equal(scan(p, { checks: [rule] }).passed, 1);
+    }
+    for (const text of ["[]", "null", '{"secret-value":']) {
+      writeFileSync(join(p, "tsconfig.json"), text);
+      const report = scan(p, { checks: [rule] });
+      assert.equal(report.findings.length, 1);
+      assert(!JSON.stringify(report).includes("secret-value"));
+    }
   } finally {
     rmSync(p, { recursive: true, force: true });
   }

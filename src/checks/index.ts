@@ -1,3 +1,4 @@
+import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 import { parseDocument } from "yaml";
 import ignore from "ignore";
 import type { Check, Context, Severity } from "../core/types.js";
@@ -316,6 +317,26 @@ export const checks: Check[] = [
       c.pkg && dependencies(c).typescript
         ? missingFile(c, "tsconfig.json")
         : null,
+  ),
+  check(
+    "TS-002",
+    "tsconfig.json contains invalid JSON with comments or is not an object",
+    "error",
+    "Correct the TypeScript configuration syntax and use a JSON object.",
+    (c) => {
+      const text = c.read("tsconfig.json");
+      if (text === undefined) return null;
+      const errors: ParseError[] = [];
+      const value: unknown = parseJsonc(text.replace(/^\uFEFF/, ""), errors, {
+        allowTrailingComma: true,
+      });
+      return (
+        errors.length > 0 ||
+        !value ||
+        typeof value !== "object" ||
+        Array.isArray(value)
+      );
+    },
   ),
   check(
     "PY-001",

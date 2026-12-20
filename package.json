@@ -38,10 +38,12 @@
   },
   "dependencies": {
     "ignore": "^7.0.18",
+    "jsonc-parser": "^3.3.1",
     "yaml": "^2.9.1"
   },
   "bundleDependencies": [
     "ignore",
-    "yaml"
+    "yaml",
+    "jsonc-parser"
   ]
 }
