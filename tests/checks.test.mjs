@@ -12,6 +12,10 @@ import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
   [
+    "ENV-002",
+    { ".env.example": "API_URL=placeholder\n", ".env": "OTHER=placeholder\n" },
+  ],
+  [
     "GHA-001",
     { ".github/workflows/test.yml": "permissions: write-all\njobs: {}\n" },
   ],

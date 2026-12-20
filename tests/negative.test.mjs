@@ -5,6 +5,10 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "ENV-002": {
+    ".env.example": "API_URL=placeholder\n",
+    ".env": "export API_URL=example\n",
+  },
   "GHA-001": {
     ".github/workflows/test.yml": "permissions: read-all\njobs: {}\n",
   },
@@ -154,5 +158,57 @@ test("workflow checks skip malformed, alias-containing or too-large workflow inp
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("environment comparison avoids leaking values and skips absent files", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-env-"));
+  try {
+    const rule = checks.find((c) => c.id === "ENV-002");
+    let r = scan(p, { checks: [rule] });
+    assert.deepEqual(r.skippedIds, ["ENV-002"]);
+    writeFileSync(
+      join(p, ".env.example"),
+      "# example\nexport REQUIRED=placeholder\nOPTIONAL=placeholder\n",
+    );
+    writeFileSync(join(p, ".env"), "REQUIRED=secret-value\n");
+    r = scan(p, { checks: [rule] });
+    assert.equal(r.findings.length, 1);
+    assert(!JSON.stringify(r).includes("secret-value"));
+    assert(!JSON.stringify(r).includes("OPTIONAL"));
+    writeFileSync(
+      join(p, ".env"),
+      "REQUIRED=secret-value\nOPTIONAL=provided\n",
+    );
+    r = scan(p, { checks: [rule] });
+    assert.equal(r.passed, 1);
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+test("findings are prioritized by severity while preserving order within each level", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-order-"));
+  try {
+    const mk = (id, severity) => ({
+      id,
+      description: id,
+      severity,
+      remedy: "Review.",
+      run: () => true,
+    });
+    const r = scan(p, {
+      checks: [
+        mk("R1", "recommendation"),
+        mk("W1", "warning"),
+        mk("E1", "error"),
+        mk("W2", "warning"),
+      ],
+    });
+    assert.deepEqual(
+      r.findings.map((f) => f.id),
+      ["E1", "W1", "W2", "R1"],
+    );
+  } finally {
+    rmSync(p, { recursive: true, force: true });
   }
 });

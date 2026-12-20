@@ -18,6 +18,19 @@ const textCheck =
     const s = c.read(file);
     return s === undefined ? null : pattern.test(s);
   };
+const missingFile = (c: Context, path: string): boolean | null => {
+  const state = c.status(path, "file");
+  return state === "unavailable" ? null : state === "missing";
+};
+const anyFile = (c: Context, paths: string[]): boolean | null => {
+  const states = paths.map((path) => c.status(path, "file"));
+  if (states.includes("present")) return true;
+  return states.includes("unavailable") ? null : false;
+};
+const noneOfFiles = (c: Context, paths: string[]): boolean | null => {
+  const found = anyFile(c, paths);
+  return found === null ? null : !found;
+};
 const field = (c: Context, key: string) => c.pkg?.[key];
 const dependencies = (c: Context): Record<string, unknown> => ({
   ...(c.pkg?.dependencies && typeof c.pkg.dependencies === "object"
@@ -54,14 +67,14 @@ export const checks: Check[] = [
     "README is missing",
     "recommendation",
     "Add a README describing setup.",
-    (c) => !c.has("README.md"),
+    (c) => missingFile(c, "README.md"),
   ),
   check(
     "GIT-001",
     ".gitignore is missing",
     "warning",
     "Add a .gitignore.",
-    (c) => !c.has(".gitignore"),
+    (c) => missingFile(c, ".gitignore"),
   ),
   check(
     "GIT-002",
@@ -69,7 +82,7 @@ export const checks: Check[] = [
     "warning",
     "Add node_modules/ to .gitignore.",
     (c) => {
-      if (!c.has("package.json")) return null;
+      if (c.status("package.json", "file") !== "present") return null;
       const s = c.read(".gitignore");
       return s === undefined ? null : !ignore().add(s).ignores("node_modules/");
     },
@@ -80,7 +93,7 @@ export const checks: Check[] = [
     "warning",
     "Ignore .env files.",
     (c) => {
-      if (!c.has(".env")) return null;
+      if (c.status(".env", "file") !== "present") return null;
       const s = c.read(".gitignore");
       return s === undefined ? null : !ignore().add(s).ignores(".env");
     },
@@ -113,10 +126,12 @@ export const checks: Check[] = [
     "Commit your package manager lockfile.",
     (c) =>
       c.pkg
-        ? !c.has("package-lock.json") &&
-          !c.has("npm-shrinkwrap.json") &&
-          !c.has("yarn.lock") &&
-          !c.has("pnpm-lock.yaml")
+        ? noneOfFiles(c, [
+            "package-lock.json",
+            "npm-shrinkwrap.json",
+            "yarn.lock",
+            "pnpm-lock.yaml",
+          ])
         : null,
   ),
   check(
@@ -200,7 +215,10 @@ export const checks: Check[] = [
     "Dockerfile has no .dockerignore",
     "warning",
     "Add .dockerignore to exclude local files from the build context.",
-    (c) => (c.has("Dockerfile") ? !c.has(".dockerignore") : null),
+    (c) =>
+      c.status("Dockerfile", "file") === "present"
+        ? missingFile(c, ".dockerignore")
+        : null,
   ),
   check(
     "DOCKER-002",
@@ -238,7 +256,32 @@ export const checks: Check[] = [
     "Environment file exists without an example",
     "recommendation",
     "Provide a secret-free .env.example.",
-    (c) => (c.has(".env") ? !c.has(".env.example") : null),
+    (c) =>
+      c.status(".env", "file") === "present"
+        ? missingFile(c, ".env.example")
+        : null,
+  ),
+  check(
+    "ENV-002",
+    "Environment example defines variables absent from the local environment file",
+    "recommendation",
+    "Compare .env.example with .env; add needed values locally or document optional variables.",
+    (c) => {
+      const example = c.read(".env.example"),
+        local = c.read(".env");
+      if (example === undefined || local === undefined) return null;
+      const names = (text: string) =>
+        new Set(
+          text.split(/\r?\n/).flatMap((line) => {
+            const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(
+              line,
+            );
+            return match ? [match[1]] : [];
+          }),
+        );
+      const provided = names(local);
+      return [...names(example)].some((name) => !provided.has(name));
+    },
   ),
   check(
     "SEC-001",
@@ -270,7 +313,9 @@ export const checks: Check[] = [
     "recommendation",
     "Add a TypeScript configuration when compiling TypeScript.",
     (c) =>
-      c.pkg && dependencies(c).typescript ? !c.has("tsconfig.json") : null,
+      c.pkg && dependencies(c).typescript
+        ? missingFile(c, "tsconfig.json")
+        : null,
   ),
   check(
     "PY-001",
@@ -278,10 +323,8 @@ export const checks: Check[] = [
     "recommendation",
     "Document dependencies in pyproject.toml or requirements.txt.",
     (c) =>
-      c.has("app.py") || c.has("main.py")
-        ? !c.has("pyproject.toml") &&
-          !c.has("requirements.txt") &&
-          !c.has("Pipfile")
+      anyFile(c, ["app.py", "main.py"]) === true
+        ? noneOfFiles(c, ["pyproject.toml", "requirements.txt", "Pipfile"])
         : null,
   ),
   check(
@@ -319,7 +362,7 @@ export const checks: Check[] = [
     "Local private key file exists in project root",
     "warning",
     "Move private keys outside the project and verify they are not tracked.",
-    (c) => c.has("id_rsa") || c.has("id_ed25519"),
+    (c) => anyFile(c, ["id_rsa", "id_ed25519"]),
   ),
   check(
     "DOCKER-006",

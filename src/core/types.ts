@@ -1,6 +1,9 @@
+export type PathStatus = "present" | "missing" | "unavailable";
 export type Severity = "error" | "warning" | "recommendation";
 /** Read-only access to bounded project files. File contents must never be included in findings. */
 export interface Context {
+  /** Missing is distinct from a symlink, invalid path, wrong file type, or inaccessible path. */
+  status(path: string, kind?: "file" | "directory"): PathStatus;
   has(path: string): boolean;
   read(path: string): string | undefined;
   list(path: string): string[] | undefined;

@@ -1,6 +1,6 @@
 # Writing checks
 
-Checks are synchronous, deterministic functions. Each has a unique ID, description, severity (`error`, `warning`, or `recommendation`), remediation, and a `run` function. Return `true` for a finding, `false` for a pass, and `null` for inapplicable or unavailable input. The read-only context offers `has`, bounded `read`, bounded directory `list`, and the parsed `pkg` object. `list` returns undefined for unavailable or excessively large directories. Never include project file contents or secrets in messages. Keep assumptions explicit and make rules conservative.
+Checks are synchronous, deterministic functions. Each has a unique ID, description, severity (`error`, `warning`, or `recommendation`), remediation, and a `run` function. Return `true` for a finding, `false` for a pass, and `null` for inapplicable or unavailable input. The read-only context offers `status` to distinguish present, missing, and unavailable paths, `has`, bounded `read`, bounded directory `list`, and the parsed `pkg` object. Prefer `status` when diagnosing a missing file, and skip on unavailable paths. `list` returns undefined for unavailable or excessively large directories. Never include project file contents or secrets in messages. Keep assumptions explicit and make rules conservative.
 
 For built-in checks, add a definition to `src/checks/index.ts` and tests under `tests/`, including a realistic finding, a safe configuration, and missing/unreadable inputs. Run `npm test`, `npm run lint`, and `npm run typecheck`.
 

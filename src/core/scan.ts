@@ -10,7 +10,7 @@ import {
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checks } from "../checks/index.js";
 import { detectTechnologies } from "./technology.js";
-import type { Check, Finding } from "./types.js";
+import type { Check, Finding, PathStatus } from "./types.js";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 export interface ScanOptions {
@@ -27,24 +27,47 @@ export function scan(root: string, options: ScanOptions = {}) {
   if (new Set(available.map((c) => c.id)).size !== available.length)
     throw new Error("Check IDs must be unique.");
   const cache = new Map<string, string | undefined>();
-  const safe = (p: string): string | undefined => {
-    if (isAbsolute(p)) return;
+  const inspect = (
+    p: string,
+    kind?: "file" | "directory",
+  ): { status: PathStatus; path?: string } => {
+    if (isAbsolute(p)) return { status: "unavailable" };
     const full = resolve(base, p),
       rel = relative(base, full);
     if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel))
-      return;
+      return { status: "unavailable" };
     let current = base;
     try {
-      for (const part of rel.split(sep)) {
+      const parts = rel.split(sep);
+      for (const [index, part] of parts.entries()) {
         current = join(current, part);
-        if (lstatSync(current).isSymbolicLink()) return;
+        const st = lstatSync(current);
+        if (
+          st.isSymbolicLink() ||
+          (index < parts.length - 1 && !st.isDirectory())
+        )
+          return { status: "unavailable" };
       }
-      return full;
-    } catch {
-      return;
+      if (kind) {
+        const st = lstatSync(full);
+        if (
+          (kind === "file" && !st.isFile()) ||
+          (kind === "directory" && !st.isDirectory())
+        )
+          return { status: "unavailable" };
+      }
+      return { status: "present", path: full };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return {
+        status: code === "ENOENT" ? "missing" : "unavailable",
+      };
     }
   };
-  const has = (p: string) => safe(p) !== undefined;
+  const status = (p: string, kind?: "file" | "directory") =>
+    inspect(p, kind).status;
+  const safe = (p: string) => inspect(p).path;
+  const has = (p: string) => status(p) === "present";
   const read = (p: string): string | undefined => {
     if (cache.has(p)) return cache.get(p);
     let value: string | undefined, fd: number | undefined;
@@ -140,7 +163,7 @@ export function scan(root: string, options: ScanOptions = {}) {
   } catch {
     /* invalid JSON is handled by a check */
   }
-  const ctx = { has, read, list, pkg };
+  const ctx = { status, has, read, list, pkg };
   const findings: Finding[] = [],
     failed: string[] = [],
     passedIds: string[] = [],
@@ -162,6 +185,10 @@ export function scan(root: string, options: ScanOptions = {}) {
       failed.push(c.id);
     }
   }
+  const severityOrder = { error: 0, warning: 1, recommendation: 2 } as const;
+  findings.sort(
+    (a, b) => severityOrder[a.severity] - severityOrder[b.severity],
+  );
   return {
     version: "0.1.0",
     checks: selected.length,
