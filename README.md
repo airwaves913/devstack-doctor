@@ -86,20 +86,23 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          path: project
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: airwaves913/devstack-doctor
-          ref: f3c9b54e83dfc4663e7a3c0066e1903b175d207d
-          path: .devstack-doctor-tool
+          ref: c95dedd18016cb4f078b968f5bb8a5d078ee846c
+          path: doctor-tool
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
       - run: npm ci && npm run build
-        working-directory: .devstack-doctor-tool
-      - run: node .devstack-doctor-tool/dist/cli.js scan --strict --format sarif > doctor.sarif
+        working-directory: doctor-tool
+      - run: node ../doctor-tool/dist/cli.js scan --strict --format sarif > doctor.sarif
+        working-directory: project
 ```
 
-The report is written in the runner workspace; uploading it is a separate step. The pinned snapshot includes locations for selected checks only, so other results may not appear as code-scanning alerts. When locations are present, SARIF includes the absolute project-root URI to resolve relative paths; review this metadata before sharing the report.
+The report is written in the `project` directory of the runner workspace; uploading it is a separate step. The pinned snapshot includes locations for selected checks only, so other results may not appear as code-scanning alerts. When locations are present, SARIF includes the absolute project-root URI to resolve relative paths; review this metadata before sharing the report.
 
 ### Report examples
 
