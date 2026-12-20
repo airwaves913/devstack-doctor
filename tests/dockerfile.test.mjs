@@ -2,7 +2,9 @@ import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { spawnSync } from "node:child_process";
 import { scan, checks } from "../dist/core.js";
 const selected = checks.filter((c) =>
   ["DOCKER-002", "DOCKER-004"].includes(c.id),
@@ -69,5 +71,53 @@ test("Docker root finding identifies the final USER source line", () => {
     assert.deepEqual(finding.location, { path: "Dockerfile", line: 4 });
   } finally {
     rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("Docker text checks respect instruction line boundaries", () => {
+  const root = mkdtempSync(join(tmpdir(), "doctor-docker-lines-"));
+  const selected = checks.filter((c) =>
+    ["DOCKER-003", "DOCKER-005"].includes(c.id),
+  );
+  try {
+    writeFileSync(
+      join(root, "Dockerfile"),
+      "FROM\nnode:latest\nCOPY\n.env /app\n",
+    );
+    assert.equal(scan(root, { checks: selected }).findings.length, 0);
+    writeFileSync(
+      join(root, "Dockerfile"),
+      "\tFROM\tnode:latest\n\tCOPY\t.env /app\n",
+    );
+    assert.deepEqual(
+      new Set(scan(root, { checks: selected }).findings.map((f) => f.id)),
+      new Set(["DOCKER-003", "DOCKER-005"]),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("long blank Dockerfiles do not stall the scanner", () => {
+  const root = mkdtempSync(join(tmpdir(), "doctor-docker-blank-"));
+  try {
+    writeFileSync(join(root, "Dockerfile"), "\n".repeat(150000));
+    const moduleUrl = pathToFileURL(resolve("dist/core.js")).href;
+    const code = `import { scan, checks } from ${JSON.stringify(moduleUrl)};
+      const selected = checks.filter(c => ["DOCKER-002", "DOCKER-003", "DOCKER-004", "DOCKER-005"].includes(c.id));
+      const result = scan(${JSON.stringify(root)}, { checks: selected });
+      if (result.findings.length || result.failed.length || result.passed !== 2 || result.skipped !== 2) process.exitCode = 1;`;
+    const child = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", code],
+      {
+        encoding: "utf8",
+        timeout: 10000,
+      },
+    );
+    assert.equal(child.error, undefined, child.error?.message);
+    assert.equal(child.status, 0, child.stderr);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

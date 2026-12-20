@@ -4,7 +4,7 @@ export function finalStageUser(
 ): { user?: string; line?: number } | undefined {
   // Heredoc bodies can contain instruction-like text; a nonstandard escape token
   // changes continuation semantics. Skip these instead of guessing.
-  if (/<<|^\s*#\s*escape\s*=\s*`/im.test(text)) return;
+  if (/<<|^[ \t]*#[ \t]*escape[ \t]*=[ \t]*`/im.test(text)) return;
   const logical: Array<{ text: string; line: number }> = [];
   let pending = "",
     pendingLine = 0;

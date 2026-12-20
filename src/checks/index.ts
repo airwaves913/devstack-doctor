@@ -308,7 +308,7 @@ const definitions: Check[] = [
     "Dockerfile uses latest image tag",
     "recommendation",
     "Pin base images to a reviewed version or digest.",
-    textCheck("Dockerfile", /^\s*FROM\s+\S+:latest(?:\s|$)/im),
+    textCheck("Dockerfile", /^[ \t]*FROM[ \t]+\S+:latest(?:[ \t\r\n]|$)/im),
   ),
   check(
     "DOCKER-004",
@@ -333,7 +333,7 @@ const definitions: Check[] = [
     "Dockerfile copies local environment files",
     "warning",
     "Avoid copying secret-bearing environment files into images.",
-    textCheck("Dockerfile", /^\s*(?:COPY|ADD)\s+\.env(?:\s|$)/im),
+    textCheck("Dockerfile", /^[ \t]*(?:COPY|ADD)[ \t]+\.env(?:[ \t\r\n]|$)/im),
   ),
   check(
     "ENV-001",
