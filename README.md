@@ -42,6 +42,7 @@ Counts vary with the project. Checks are heuristic and can miss problems or prod
 | `scan --framework nextjs`                   | Run general checks and force Next.js applicability when a package manifest is available, omitting the Vite-specific check. |
 | `fix --dry-run`                             | Preview the currently supported fix.                                                                                       |
 | `fix`                                       | Explicitly apply that fix.                                                                                                 |
+| `init`                                      | Create a configuration file without overwriting an existing one.                                                           |
 | `list-checks`, `--help`, `--version`        | List rules or show CLI information.                                                                                        |
 
 Exit code 0 means no error findings; 1 means an error finding or, with `--strict`, a warning; 2 means invalid input or a check execution failure. Redirect standard output to a file to save a report. A `failed` check was not successfully evaluated; do not treat it as a pass.
@@ -62,7 +63,75 @@ Files are read through a bounded interface that rejects traversal and checks pat
 
 ## Integration and contribution
 
-For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. SARIF results currently have no source locations. The repository has CI configuration and a manually gated initial publishing workflow; neither has yet been verified on GitHub. See [releasing](docs/releasing.md).
+For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. SARIF results currently have no source locations. The repository CI has passed on Linux, macOS and Windows; check the current workflow run for the commit being used. The manually gated publishing workflow has not yet been exercised. See [releasing](docs/releasing.md).
+
+### GitHub Actions example
+
+This example scans the checked-out project using a separately checked-out and pinned version of DevStack Doctor. Replace the pinned commit only after reviewing it. The scan step fails the job on errors or, with `--strict`, warnings.
+
+```yaml
+name: Project diagnostics
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: airwaves913/devstack-doctor
+          ref: e1237c9a633d3d4074151be76eb918b8f97b5f78
+          path: .devstack-doctor-tool
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build
+        working-directory: .devstack-doctor-tool
+      - run: node .devstack-doctor-tool/dist/cli.js scan --strict --format sarif > doctor.sarif
+```
+
+The report is written in the runner workspace; uploading it is a separate step. SARIF results lack locations and may therefore not appear as actionable code-scanning alerts in every consumer.
+
+### Report examples
+
+A JSON excerpt for the missing `.gitignore` example above is:
+
+```json
+{
+  "checks": 44,
+  "score": 95,
+  "findings": [
+    {
+      "id": "GIT-001",
+      "description": ".gitignore is missing",
+      "severity": "warning",
+      "remedy": "Add a .gitignore."
+    }
+  ]
+}
+```
+
+A shortened SARIF 2.1.0 example for the same finding is:
+
+```json
+{
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": { "driver": { "name": "DevStack Doctor" } },
+      "results": [
+        {
+          "ruleId": "GIT-001",
+          "level": "warning",
+          "message": { "text": ".gitignore is missing Add a .gitignore." }
+        }
+      ]
+    }
+  ]
+}
+```
 
 Trusted code can supply custom checks through the programmatic API; checks are not sandboxed or automatically discovered in scanned projects. See [writing checks](docs/writing-checks.md), [contributing](CONTRIBUTING.md), [architecture](ARCHITECTURE.md), [security policy](SECURITY.md), and the [roadmap](ROADMAP.md). The optional [community metrics](docs/community-metrics.md) script uses GitHub only when explicitly run.
 
