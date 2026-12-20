@@ -20,7 +20,7 @@ Example output from a project with an absent ignore file:
 
 ```text
 DevStack Doctor — health 95/100
-47 checks: 3 executed, 2 passed, 1 findings, 44 skipped, 0 failed
+48 checks: 3 executed, 2 passed, 1 findings, 45 skipped, 0 failed
 Findings: 0 errors, 1 warnings, 0 recommendations
 Technologies: none detected
 
@@ -62,7 +62,9 @@ Reports include one non-sensitive hint per skipped check: `missing_input`, `unav
 
 ## Scope and security
 
-The 47 current checks cover selected README, Git, npm, Docker, Python, TypeScript, React, Vite, Next.js, GitHub Actions, Vercel, Cloudflare, Supabase, PostgreSQL and environment-file conventions. TOML checks validate syntax only, accept TOML 1.1 syntax, and skip files over 256 KiB or nesting beyond 64 levels. Docker user checks inspect the last `USER` in the final build stage and skip heredocs, variable users, and nonstandard escape directives rather than guessing. They do not determine the base image's inherited user. GitHub Actions checks inspect at most 32 YAML workflow files of up to 256 KiB each; malformed, aliased, inaccessible or larger inputs cause those checks to be skipped. The pull-request check recognizes a narrow direct checkout-and-run pattern and is not a complete workflow security analysis. The React compatibility check compares only simple direct `react` and `react-dom` version declarations; complex ranges are skipped. The environment comparison reports missing example keys as recommendations because they may be optional or provided externally; it does not print names or values. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; technology detection and checks cover only selected configuration signals.
+The 48 current checks cover selected README, Git, npm, Docker, Python, TypeScript, React, Tailwind CSS, Vite, Next.js, GitHub Actions, Vercel, Cloudflare, Supabase, PostgreSQL and environment-file conventions. TOML checks validate syntax only, accept TOML 1.1 syntax, and skip files over 256 KiB or nesting beyond 64 levels. Docker user checks inspect the last `USER` in the final build stage and skip heredocs, variable users, and nonstandard escape directives rather than guessing. They do not determine the base image's inherited user. GitHub Actions checks inspect at most 32 YAML workflow files of up to 256 KiB each; malformed, aliased, inaccessible or larger inputs cause those checks to be skipped. The pull-request check recognizes a narrow direct checkout-and-run pattern and is not a complete workflow security analysis. The React compatibility check compares only simple direct `react` and `react-dom` version declarations; complex ranges are skipped. The environment comparison reports missing example keys as recommendations because they may be optional or provided externally; it does not print names or values. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; technology detection and checks cover only selected configuration signals.
+
+The Tailwind check detects the old `tailwindcss` PostCSS plugin with a simple Tailwind CSS 4 version declaration and one supported static PostCSS configuration. It does not execute configuration code; dynamic configurations, ambiguous alternatives, and complex version ranges are skipped. The [Tailwind upgrade guide](https://tailwindcss.com/docs/upgrade-guide) explains the plugin migration.
 
 Files are read through a bounded interface that rejects traversal and checks path components for symlinks and regular file types. On POSIX, file opens are nonblocking so a named pipe cannot normally stall a scan. There are filesystem time-of-check/time-of-use races, particularly where `O_NOFOLLOW` is unavailable or a parent directory changes concurrently. Do not scan projects while an untrusted process can alter them. Missing-file checks skip paths whose metadata cannot be inspected, paths containing symlinks, and entries of the wrong type; skipped checks do not prove a project is safe. Ignore checks evaluate the root `.gitignore` with Git-style patterns; they do not include global excludes, `.git/info/exclude`, or nested ignore files. Rules may produce false positives. A high score is not evidence that a project is secure.
 
@@ -105,7 +107,7 @@ A JSON excerpt for the missing `.gitignore` example above is:
 
 ```json
 {
-  "checks": 47,
+  "checks": 48,
   "score": 95,
   "findings": [
     {

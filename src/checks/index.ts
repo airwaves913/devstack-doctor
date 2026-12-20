@@ -1,3 +1,4 @@
+import { tailwindChecks } from "./frameworks/tailwind.js";
 import { gitEnvironmentChecks } from "./security/git-environment.js";
 import { reactChecks } from "./frameworks/react.js";
 import { rationales } from "./rationales.js";
@@ -563,6 +564,7 @@ const definitions: Check[] = [
     },
   ),
   ...reactChecks,
+  ...tailwindChecks,
   ...tomlChecks,
   ...composeChecks,
   ...deploymentConfigChecks,

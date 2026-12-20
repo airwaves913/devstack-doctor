@@ -37,6 +37,7 @@
     "./core": "./dist/core.js"
   },
   "dependencies": {
+    "acorn": "^8.19.2",
     "ignore": "^7.0.18",
     "jsonc-parser": "^3.3.1",
     "smol-toml": "^1.9.1",
@@ -46,6 +47,7 @@
     "ignore",
     "yaml",
     "jsonc-parser",
-    "smol-toml"
+    "smol-toml",
+    "acorn"
   ]
 }

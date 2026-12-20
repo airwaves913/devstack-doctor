@@ -1,5 +1,7 @@
 /** Human-readable rationale for each built-in diagnostic, independent of project input. */
 export const rationales: Readonly<Record<string, string>> = {
+  "TAILWIND-001":
+    "Tailwind CSS 4 moved its PostCSS plugin to a separate package, so loading the old plugin can break a build using this configuration.",
   "GHA-003":
     "The pull_request_target event can have access to privileged context; running untrusted PR code in that context can expose credentials or repository permissions.",
   "GIT-005":

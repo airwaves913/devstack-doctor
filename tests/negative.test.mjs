@@ -11,6 +11,11 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "TAILWIND-001": {
+    "package.json": '{"devDependencies":{"tailwindcss":"^4.0.0"}}',
+    "postcss.config.mjs":
+      'export default { plugins: { "@tailwindcss/postcss": {} } };',
+  },
   "GHA-003": {
     ".github/workflows/test.yml":
       "on: pull_request\njobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npm test\n",

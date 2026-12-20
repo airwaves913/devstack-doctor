@@ -12,6 +12,13 @@ import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
   [
+    "TAILWIND-001",
+    {
+      "package.json": '{"devDependencies":{"tailwindcss":"^4.0.0"}}',
+      "postcss.config.mjs": "export default { plugins: { tailwindcss: {} } };",
+    },
+  ],
+  [
     "GHA-003",
     {
       ".github/workflows/test.yml":
