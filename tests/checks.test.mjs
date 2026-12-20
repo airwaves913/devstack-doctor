@@ -11,6 +11,9 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
+  ["PY-002", { "pyproject.toml": '[project\nname = "demo"' }],
+  ["CF-002", { "wrangler.toml": "name = [" }],
+  ["SUPABASE-002", { "supabase/config.toml": "[api\nport = 123" }],
   ["COMPOSE-001", { "compose.yaml": "services: [broken" }],
   [
     "POSTGRES-001",

@@ -182,25 +182,25 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: hard
 - Tests: Localhost, TLS, remote, placeholder and redaction cases.
 
-## 19. Validate Supabase TOML configuration
+## 19. Add Supabase configuration semantics
 
 - Labels: `framework support`, `new check`
-- Problem: The existing Supabase check covers a public credential variable name but does not validate `supabase/config.toml`.
-- Expected result: Validate bounded TOML syntax without treating ordinary local development defaults as vulnerabilities.
-- Modules: `src/checks/frameworks, tests`
-- Acceptance criteria: Correct TOML passes; malformed, inaccessible and absent configurations have distinct documented outcomes.
-- Difficulty: medium
-- Tests: Valid, malformed, missing, oversized, symlink and secret-redaction fixtures.
+- Problem: The existing Supabase checks cover TOML syntax and one public credential name, but not documented configuration semantics.
+- Expected result: Add a conservative, well-sourced check for a demonstrably invalid Supabase setting.
+- Modules: `src/checks, tests`
+- Acceptance criteria: Valid local development configurations do not trigger, and unsupported versions are skipped.
+- Difficulty: hard
+- Tests: Valid, invalid, version-specific, missing and secret-redaction fixtures.
 
-## 20. Add Cloudflare Wrangler TOML validation
+## 20. Add Cloudflare Wrangler configuration semantics
 
 - Labels: `framework support`
-- Problem: Wrangler JSON/JSONC syntax is checked, but `wrangler.toml` is not validated.
-- Expected result: Parse supported TOML safely and report only demonstrably invalid syntax.
+- Problem: Wrangler configuration checks currently cover syntax rather than invalid deployment settings.
+- Expected result: Validate a stable documented setting in TOML and JSONC without making assumptions about custom configurations.
 - Modules: `src/checks/deployment, tests`
-- Acceptance criteria: Respect documented configuration precedence and avoid guessing framework defaults.
-- Difficulty: medium
-- Tests: TOML, JSONC, ambiguous precedence, malformed and inaccessible fixtures.
+- Acceptance criteria: Respect ambiguous configuration selection and avoid guessing framework defaults.
+- Difficulty: hard
+- Tests: TOML, JSONC, ambiguous precedence, unsupported versions and inaccessible fixtures.
 
 ## 21. Validate Vercel configuration semantics
 

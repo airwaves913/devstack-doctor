@@ -1,3 +1,4 @@
+import { tomlChecks } from "./deployment/toml.js";
 import { deploymentConfigChecks } from "./deployment/config.js";
 import { composeChecks } from "./deployment/compose.js";
 import { environmentSecurityChecks } from "./security/environment.js";
@@ -436,6 +437,7 @@ export const checks: Check[] = [
       );
     },
   ),
+  ...tomlChecks,
   ...composeChecks,
   ...deploymentConfigChecks,
   ...environmentSecurityChecks,

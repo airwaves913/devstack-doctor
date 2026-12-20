@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "PY-002": { "pyproject.toml": '[project]\nname = "demo"' },
+  "CF-002": { "wrangler.toml": 'name = "worker"' },
+  "SUPABASE-002": { "supabase/config.toml": "[api]\nport = 54321" },
   "COMPOSE-001": {
     "compose.yml": "services:\n  db:\n    image: postgres:16\n",
   },
@@ -314,6 +317,38 @@ test("deployment config and public Supabase key checks avoid ambiguous or commen
     r = scan(p, { checks: selected });
     assert(r.findings.some((f) => f.id === "SUPABASE-001"));
     assert(!JSON.stringify(r).includes("secret-value"));
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("TOML checks skip limits and ambiguous Wrangler alternatives, without leaking content", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-toml-"));
+  try {
+    const selected = checks.filter((c) =>
+      ["PY-002", "CF-002", "SUPABASE-002"].includes(c.id),
+    );
+    mkdirSync(join(p, "supabase"));
+    writeFileSync(
+      join(p, "pyproject.toml"),
+      '\uFEFF[project]\nname="example"\n',
+    );
+    writeFileSync(join(p, "wrangler.toml"), "name = [");
+    writeFileSync(join(p, "wrangler.jsonc"), "{}");
+    writeFileSync(join(p, "supabase", "config.toml"), "[api\nsecret-value");
+    let r = scan(p, { checks: selected });
+    assert(r.passedIds.includes("PY-002"));
+    assert(r.skippedIds.includes("CF-002"));
+    assert(r.findings.some((f) => f.id === "SUPABASE-002"));
+    assert(!JSON.stringify(r).includes("secret-value"));
+    writeFileSync(
+      join(p, "pyproject.toml"),
+      "x = " + "[".repeat(70) + "1" + "]".repeat(70),
+    );
+    writeFileSync(join(p, "supabase", "config.toml"), "#".repeat(262145));
+    r = scan(p, { checks: selected });
+    assert.equal(r.skipped, 3);
+    assert.equal(r.findings.length, 0);
   } finally {
     rmSync(p, { recursive: true, force: true });
   }
