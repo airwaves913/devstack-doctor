@@ -1,10 +1,27 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { mkdtempSync, writeFileSync, rmSync, symlinkSync } from "node:fs";
+import {
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+  symlinkSync,
+  mkdirSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
+  [
+    "GHA-001",
+    { ".github/workflows/test.yml": "permissions: write-all\njobs: {}\n" },
+  ],
+  [
+    "GHA-002",
+    {
+      ".github/workflows/test.yml":
+        "jobs:\n  test:\n    steps:\n      - uses: actions/checkout@main\n",
+    },
+  ],
   ["DOC-001", {}],
   ["GIT-001", {}],
   ["GIT-002", { "package.json": "{}", ".gitignore": "dist/" }],
@@ -47,8 +64,10 @@ test("all registered checks have a positive fixture", () => {
   for (const [id, files] of cases) {
     const p = mkdtempSync(join(tmpdir(), "doctor-"));
     try {
-      for (const [name, content] of Object.entries(files))
+      for (const [name, content] of Object.entries(files)) {
+        mkdirSync(dirname(join(p, name)), { recursive: true });
         writeFileSync(join(p, name), content);
+      }
       const result = scan(p);
       assert(
         result.findings.some((f) => f.id === id),

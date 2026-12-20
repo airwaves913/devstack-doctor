@@ -1,10 +1,17 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "GHA-001": {
+    ".github/workflows/test.yml": "permissions: read-all\njobs: {}\n",
+  },
+  "GHA-002": {
+    ".github/workflows/test.yml":
+      "jobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n",
+  },
   "DOC-001": { "README.md": "# Example" },
   "GIT-001": { ".gitignore": "dist/" },
   "GIT-002": { "package.json": "{}", ".gitignore": "node_modules/" },
@@ -55,8 +62,10 @@ test("every check has a non-triggering example", () => {
     assert(Object.hasOwn(safe, check.id), check.id);
     const dir = mkdtempSync(join(tmpdir(), "doctor-safe-"));
     try {
-      for (const [name, content] of Object.entries(safe[check.id]))
+      for (const [name, content] of Object.entries(safe[check.id])) {
+        mkdirSync(dirname(join(dir, name)), { recursive: true });
         writeFileSync(join(dir, name), content);
+      }
       const r = scan(dir, { checks: [check] });
       assert.equal(r.passed, 1, check.id);
       assert.equal(r.findings.length, 0, check.id);
@@ -109,6 +118,40 @@ test("Git ignore checks honor wildcard and negation patterns in root .gitignore"
     ids = detect();
     assert(ids.has("GIT-002"));
     assert(ids.has("GIT-003"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("workflow checks skip malformed, alias-containing or too-large workflow inputs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "doctor-workflow-"));
+  try {
+    const wf = join(dir, ".github", "workflows");
+    mkdirSync(wf, { recursive: true });
+    const f = join(wf, "ci.yml");
+    for (const body of [
+      "jobs: [broken",
+      "x: &x [a]\ny: *x\n",
+      "x: " + "a".repeat(262145),
+    ]) {
+      writeFileSync(f, body);
+      const r = scan(dir, {
+        checks: checks.filter((c) => c.id.startsWith("GHA-")),
+      });
+      assert.deepEqual(new Set(r.skippedIds), new Set(["GHA-001", "GHA-002"]));
+      assert.equal(r.findings.length, 0);
+    }
+    writeFileSync(
+      f,
+      "permissions: read-all\njobs:\n  verify:\n    permissions: write-all\n    steps:\n      - uses: actions/checkout@main\n",
+    );
+    const r = scan(dir, {
+      checks: checks.filter((c) => c.id.startsWith("GHA-")),
+    });
+    assert.deepEqual(
+      new Set(r.findings.map((f) => f.id)),
+      new Set(["GHA-001", "GHA-002"]),
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

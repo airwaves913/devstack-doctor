@@ -70,7 +70,7 @@ test("report formats preserve findings and map severity", () =>
     assert.equal(r.status, 1);
     const s = JSON.parse(r.stdout);
     assert.equal(s.version, "2.1.0");
-    assert.equal(s.runs[0].tool.driver.rules.length, 32);
+    assert.equal(s.runs[0].tool.driver.rules.length, 34);
     assert(
       s.runs[0].results.some(
         (x) => x.ruleId === "NODE-001" && x.level === "error",
@@ -81,7 +81,7 @@ test("report formats preserve findings and map severity", () =>
     assert.match(r.stdout, /# DevStack Doctor report/);
     assert.match(r.stdout, /NODE-001/);
     r = run(p, "scan", "--json");
-    assert.equal(JSON.parse(r.stdout).checks, 32);
+    assert.equal(JSON.parse(r.stdout).checks, 34);
     assert.equal(run(p, "scan", "--format", "json").stdout, r.stdout);
   }));
 test("report rendering escapes markdown and does not invent locations", () => {

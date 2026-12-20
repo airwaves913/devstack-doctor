@@ -4,6 +4,7 @@ import {
   fstatSync,
   lstatSync,
   openSync,
+  opendirSync,
   readSync,
 } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -72,6 +73,26 @@ export function scan(root: string, options: ScanOptions = {}) {
     cache.set(p, value);
     return value;
   };
+  const list = (path: string): string[] | undefined => {
+    const directory = safe(path);
+    if (!directory) return;
+    try {
+      const handle = opendirSync(directory);
+      try {
+        const names: string[] = [];
+        let entry;
+        while ((entry = handle.readSync()) !== null) {
+          names.push(entry.name);
+          if (names.length > 128) return;
+        }
+        return names.sort();
+      } finally {
+        handle.closeSync();
+      }
+    } catch {
+      return;
+    }
+  };
   let configExists = false;
   try {
     lstatSync(join(base, ".devstack-doctor.json"));
@@ -119,7 +140,7 @@ export function scan(root: string, options: ScanOptions = {}) {
   } catch {
     /* invalid JSON is handled by a check */
   }
-  const ctx = { has, read, pkg };
+  const ctx = { has, read, list, pkg };
   const findings: Finding[] = [],
     failed: string[] = [],
     passedIds: string[] = [],

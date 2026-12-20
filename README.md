@@ -20,7 +20,7 @@ Example output from a project with an absent ignore file:
 
 ```text
 DevStack Doctor — health 95/100
-32 checks: 2 passed, 1 findings, 29 skipped, 0 failed
+34 checks: 2 passed, 1 findings, 31 skipped, 0 failed
 Technologies: none detected
 
 WARNING GIT-001: .gitignore is missing
@@ -56,7 +56,7 @@ The health score starts at 100 and subtracts 15 per error, 5 per warning and 1 p
 
 ## Scope and security
 
-The 32 current checks cover selected README, Git, npm, Docker, Python, TypeScript, Vite, Next.js and environment-file conventions. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; detection does not imply dedicated checks exist for each.
+The 34 current checks cover selected README, Git, npm, Docker, Python, TypeScript, Vite, Next.js, GitHub Actions and environment-file conventions. GitHub Actions checks inspect at most 32 YAML workflow files of up to 256 KiB each; malformed, aliased, inaccessible or larger inputs cause those checks to be skipped. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; detection does not imply dedicated checks exist for each.
 
 Files are read through a bounded interface that rejects traversal and checks path components for symlinks. There are filesystem time-of-check/time-of-use races, particularly where `O_NOFOLLOW` is unavailable or a parent directory changes concurrently. Do not scan projects while an untrusted process can alter them. Missing-file checks can report inaccessible or symlinked paths as missing. Ignore checks evaluate the root `.gitignore` with Git-style patterns; they do not include global excludes, `.git/info/exclude`, or nested ignore files. Rules may produce false positives. A high score is not evidence that a project is secure.
 

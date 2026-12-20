@@ -3,6 +3,7 @@ export type Severity = "error" | "warning" | "recommendation";
 export interface Context {
   has(path: string): boolean;
   read(path: string): string | undefined;
+  list(path: string): string[] | undefined;
   pkg: Record<string, unknown> | undefined;
 }
 /** Return true for a finding, false for a pass, or null when the check is not applicable. */

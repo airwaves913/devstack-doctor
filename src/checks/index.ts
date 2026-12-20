@@ -1,3 +1,4 @@
+import { parseDocument } from "yaml";
 import ignore from "ignore";
 import type { Check, Context, Severity } from "../core/types.js";
 const check = (
@@ -26,6 +27,27 @@ const dependencies = (c: Context): Record<string, unknown> => ({
     ? c.pkg.devDependencies
     : {}),
 });
+const workflows = (c: Context): unknown[] | undefined => {
+  const names = c.list(".github/workflows")?.filter((n) => /\.ya?ml$/i.test(n));
+  if (!names?.length || names.length > 32) return;
+  const results: unknown[] = [];
+  for (const name of names) {
+    const text = c.read(`.github/workflows/${name}`);
+    if (text === undefined || Buffer.byteLength(text, "utf8") > 262144) return;
+    try {
+      const doc = parseDocument(text, { uniqueKeys: true });
+      if (doc.errors.length) return;
+      results.push(doc.toJS({ maxAliasCount: 0 }));
+    } catch {
+      return;
+    }
+  }
+  return results;
+};
+const object = (v: unknown): Record<string, unknown> | undefined =>
+  v !== null && typeof v === "object" && !Array.isArray(v)
+    ? (v as Record<string, unknown>)
+    : undefined;
 export const checks: Check[] = [
   check(
     "DOC-001",
@@ -309,6 +331,51 @@ export const checks: Check[] = [
       return s === undefined
         ? null
         : /^\s*privileged:\s*true\s*(?:#.*)?$/im.test(s);
+    },
+  ),
+  check(
+    "GHA-001",
+    "GitHub Actions workflow grants write-all permissions",
+    "warning",
+    "Use explicit, least-privilege token permissions for each job.",
+    (c) => {
+      const files = workflows(c);
+      if (!files) return null;
+      return files.some((f) => {
+        const workflow = object(f);
+        const jobs = object(workflow?.jobs);
+        return (
+          workflow?.permissions === "write-all" ||
+          Object.values(jobs ?? {}).some(
+            (j) => object(j)?.permissions === "write-all",
+          )
+        );
+      });
+    },
+  ),
+  check(
+    "GHA-002",
+    "GitHub Actions workflow uses a moving branch reference",
+    "recommendation",
+    "Pin third-party actions to a verified commit SHA or reviewed release tag.",
+    (c) => {
+      const files = workflows(c);
+      if (!files) return null;
+      return files.some((f) =>
+        Object.values(object(object(f)?.jobs) ?? {}).some((j) => {
+          const steps = object(j)?.steps;
+          return (
+            Array.isArray(steps) &&
+            steps.some((step) => {
+              const uses = object(step)?.uses;
+              return (
+                typeof uses === "string" &&
+                /@(main|master|develop|dev|HEAD)$/i.test(uses)
+              );
+            })
+          );
+        }),
+      );
     },
   ),
 ];
