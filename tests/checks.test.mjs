@@ -62,7 +62,7 @@ const cases = [
   ["DOCKER-001", { Dockerfile: "FROM node" }],
   ["DOCKER-002", { Dockerfile: "FROM node" }],
   ["DOCKER-003", { Dockerfile: "FROM node:latest" }],
-  ["DOCKER-004", { Dockerfile: "USER root" }],
+  ["DOCKER-004", { Dockerfile: "FROM node:22\nUSER root" }],
   ["DOCKER-005", { Dockerfile: "COPY .env /app/" }],
   ["ENV-001", { ".env": "X=x" }],
   ["SEC-001", { ".env.example": "-----BEGIN PRIVATE KEY-----" }],

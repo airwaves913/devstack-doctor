@@ -51,7 +51,7 @@ const safe = {
   "DOCKER-001": { Dockerfile: "FROM node:22", ".dockerignore": ".env" },
   "DOCKER-002": { Dockerfile: "FROM node:22\nUSER node" },
   "DOCKER-003": { Dockerfile: "FROM node:22" },
-  "DOCKER-004": { Dockerfile: "USER node" },
+  "DOCKER-004": { Dockerfile: "FROM node:22\nUSER node" },
   "DOCKER-005": { Dockerfile: "COPY src /app/src" },
   "ENV-001": { ".env": "X=x", ".env.example": "X=placeholder" },
   "SEC-001": { ".env.example": "KEY=placeholder" },

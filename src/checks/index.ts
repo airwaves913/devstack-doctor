@@ -1,3 +1,4 @@
+import { finalStageUser } from "./deployment/dockerfile.js";
 import { tomlChecks } from "./deployment/toml.js";
 import { deploymentConfigChecks } from "./deployment/config.js";
 import { composeChecks } from "./deployment/compose.js";
@@ -239,12 +240,14 @@ export const checks: Check[] = [
   ),
   check(
     "DOCKER-002",
-    "Dockerfile has no USER instruction",
+    "Final Docker stage has no USER instruction",
     "recommendation",
-    "Consider specifying a non-root USER.",
+    "Consider specifying a non-root USER in the final stage.",
     (c) => {
-      const s = c.read("Dockerfile");
-      return s === undefined ? null : !/^\s*USER\s+/im.test(s);
+      const text = c.read("Dockerfile");
+      if (text === undefined) return null;
+      const stage = finalStageUser(text);
+      return stage === undefined ? null : stage.user === undefined;
     },
   ),
   check(
@@ -256,10 +259,18 @@ export const checks: Check[] = [
   ),
   check(
     "DOCKER-004",
-    "Dockerfile explicitly uses root user",
+    "Final Docker stage explicitly uses root user",
     "warning",
     "Use a non-root runtime user where possible.",
-    textCheck("Dockerfile", /^\s*USER\s+(?:root|0)(?:\s|$)/im),
+    (c) => {
+      const text = c.read("Dockerfile");
+      if (text === undefined) return null;
+      const stage = finalStageUser(text);
+      if (stage === undefined) return null;
+      return /^(?:root|0)(?::.*)?$/.test(stage.user ?? "") && stage.line
+        ? { path: "Dockerfile", line: stage.line }
+        : false;
+    },
   ),
   check(
     "DOCKER-005",
