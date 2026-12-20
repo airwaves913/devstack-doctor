@@ -33,6 +33,8 @@ test("fix dry run creates nothing and fix only creates once", () =>
     let r = run(p, "fix", "--dry-run");
     assert.equal(r.status, 0);
     assert.match(r.stdout, /Would create/);
+    assert.match(r.stdout, /node_modules\//);
+    assert.match(r.stdout, /\.env\.local/);
     assert(!existsSync(join(p, ".gitignore")));
     r = run(p, "fix");
     assert.equal(r.status, 0);

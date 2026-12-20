@@ -1,53 +1,44 @@
-import { lstatSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { createExclusive } from "./utils/create-exclusive.js";
 export interface FixResult {
   status: "planned" | "created" | "skipped" | "error";
   message: string;
 }
-// Only create a new, fixed-name file. Never follow or modify an existing entry.
 export function fix(root: string, dryRun: boolean): FixResult {
-  const base = resolve(root),
-    target = join(base, ".gitignore");
-  try {
-    const s = lstatSync(base);
-    if (!s.isDirectory() || s.isSymbolicLink())
-      return {
-        status: "error",
-        message: "Project directory must be a real directory.",
-      };
-  } catch {
-    return { status: "error", message: "Project directory is unavailable." };
-  }
-  try {
-    lstatSync(target);
-    return {
-      status: "skipped",
-      message: ".gitignore already exists; no changes made.",
-    };
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT")
-      return { status: "error", message: "Could not inspect .gitignore." };
-  }
-  if (dryRun)
+  const result = createExclusive(
+    root,
+    ".gitignore",
+    "node_modules/\n.env\n.env.local\n",
+    dryRun,
+  );
+  const cleanup = result.cleanupFailed
+    ? " Temporary-file cleanup failed; inspect your system temporary directory."
+    : "";
+  if (result.status === "planned")
     return {
       status: "planned",
-      message: "Would create .gitignore with node_modules/ and .env entries.",
+      message:
+        "Would create .gitignore with:\n  node_modules/\n  .env\n  .env.local",
     };
-  try {
-    writeFileSync(target, "node_modules/\n.env\n.env.local\n", {
-      flag: "wx",
-      mode: 0o644,
-    });
+  if (result.status === "created")
     return {
       status: "created",
-      message: "Created .gitignore with node_modules/ and .env entries.",
+      message:
+        "Created .gitignore with node_modules/ and .env entries." + cleanup,
     };
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "EEXIST")
-      return {
-        status: "skipped",
-        message: ".gitignore already exists; no changes made.",
-      };
-    return { status: "error", message: "Could not create .gitignore." };
-  }
+  if (result.status === "exists")
+    return {
+      status: "skipped",
+      message: ".gitignore already exists; no changes made." + cleanup,
+    };
+  if (result.status === "unsupported")
+    return {
+      status: "error",
+      message:
+        "Could not safely create .gitignore: the trusted temporary directory and project must be on the same filesystem, with hard links permitted." +
+        cleanup,
+    };
+  return {
+    status: "error",
+    message: "Could not safely create .gitignore." + cleanup,
+  };
 }

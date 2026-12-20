@@ -1,37 +1,29 @@
-import { lstatSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
-/** Create an explicit configuration without replacing any existing path. */
+import { createExclusive } from "./utils/create-exclusive.js";
 export function init(root: string): { ok: boolean; message: string } {
-  const base = resolve(root),
-    file = join(base, ".devstack-doctor.json");
-  try {
-    const st = lstatSync(base);
-    if (!st.isDirectory() || st.isSymbolicLink())
-      return {
-        ok: false,
-        message: "Project directory must be a real directory.",
-      };
-    try {
-      lstatSync(file);
-      return {
-        ok: false,
-        message: "Configuration already exists; no changes made.",
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        return { ok: false, message: "Could not inspect configuration." };
-    }
-    writeFileSync(file, '{\n  "version": 1,\n  "exclude": []\n}\n', {
-      flag: "wx",
-      mode: 0o644,
-    });
-    return { ok: true, message: "Created .devstack-doctor.json." };
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "EEXIST")
-      return {
-        ok: false,
-        message: "Configuration already exists; no changes made.",
-      };
-    return { ok: false, message: "Could not create configuration." };
-  }
+  const result = createExclusive(
+    root,
+    ".devstack-doctor.json",
+    '{\n  "version": 1,\n  "exclude": []\n}\n',
+  );
+  const cleanup = result.cleanupFailed
+    ? " Temporary-file cleanup failed; inspect your system temporary directory."
+    : "";
+  if (result.status === "created")
+    return { ok: true, message: "Created .devstack-doctor.json." + cleanup };
+  if (result.status === "exists")
+    return {
+      ok: false,
+      message: "Configuration already exists; no changes made." + cleanup,
+    };
+  if (result.status === "unsupported")
+    return {
+      ok: false,
+      message:
+        "Could not safely create configuration: the trusted temporary directory and project must be on the same filesystem, with hard links permitted." +
+        cleanup,
+    };
+  return {
+    ok: false,
+    message: "Could not safely create configuration." + cleanup,
+  };
 }
