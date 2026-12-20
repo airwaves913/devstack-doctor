@@ -1,6 +1,6 @@
 # Contributor backlog
 
-These are proposed, unimplemented tasks. They are intentionally not GitHub issues until reviewed against repository state. Difficulty is an estimate; labels can be combined.
+These are proposed, unimplemented tasks. Three security and precision tasks are tracked as GitHub issues #1–#3; other entries remain proposals until reviewed. Difficulty is an estimate; labels can be combined.
 
 ## 1. Support lowercase README filenames
 

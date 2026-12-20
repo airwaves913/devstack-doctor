@@ -40,3 +40,55 @@ test("metrics count real issues and distinct external merged PR authors", () => 
 test("invalid repository is rejected before network access", async () => {
   await assert.rejects(collectMetrics("../bad"), /OWNER\/REPO/);
 });
+
+test("metrics collector paginates issues and reports API failures without returning partial results", async () => {
+  const original = globalThis.fetch;
+  const requests = [];
+  try {
+    globalThis.fetch = async (url, options) => {
+      requests.push({
+        url: String(url),
+        authorization: options.headers.Authorization,
+      });
+      const u = new URL(url);
+      let data;
+      if (u.pathname === "/repos/owner/repo")
+        data = {
+          owner: { login: "owner" },
+          stargazers_count: 10,
+          forks_count: 4,
+        };
+      else if (u.pathname.endsWith("/issues"))
+        data =
+          u.searchParams.get("page") === "1"
+            ? Array.from({ length: 100 }, () => ({ state: "open" }))
+            : [{ state: "closed" }, { state: "open", pull_request: {} }];
+      else if (u.pathname.endsWith("/pulls"))
+        data = [
+          { merged_at: "2026-01-01", user: { login: "alice", type: "User" } },
+        ];
+      else if (u.pathname.endsWith("/releases")) data = [{ draft: false }];
+      else throw Error("unexpected path");
+      return { ok: true, status: 200, json: async () => data };
+    };
+    const r = await collectMetrics("owner/repo", "synthetic-token");
+    assert.equal(r.openIssues, 100);
+    assert.equal(r.closedIssues, 1);
+    assert.equal(r.externalMergedContributors, 1);
+    assert.equal(r.releases, 1);
+    assert(requests.some((r) => r.url.includes("page=2")));
+    assert(requests.every((r) => r.authorization === "Bearer synthetic-token"));
+    globalThis.fetch = async () => ({
+      ok: false,
+      status: 403,
+      json: async () => ({}),
+    });
+    await assert.rejects(
+      collectMetrics("owner/repo", "synthetic-token"),
+      (e) =>
+        /HTTP 403/.test(e.message) && !e.message.includes("synthetic-token"),
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});
