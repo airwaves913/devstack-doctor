@@ -329,17 +329,21 @@ const definitions: Check[] = [
       const example = c.read(".env.example"),
         local = c.read(".env");
       if (example === undefined || local === undefined) return null;
-      const names = (text: string) =>
-        new Set(
-          text.split(/\r?\n/).flatMap((line) => {
-            const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(
-              line,
-            );
-            return match ? [match[1]] : [];
-          }),
-        );
-      const provided = names(local);
-      return [...names(example)].some((name) => !provided.has(name));
+      const key = (line: string) =>
+        /^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)[ \t]*=/.exec(
+          line,
+        )?.[1];
+      const provided = new Set(
+        local
+          .split(/\r\n|\r|\n/)
+          .map(key)
+          .filter((value): value is string => value !== undefined),
+      );
+      const index = example.split(/\r\n|\r|\n/).findIndex((line) => {
+        const name = key(line);
+        return name !== undefined && !provided.has(name);
+      });
+      return index < 0 ? false : { path: ".env.example", line: index + 1 };
     },
   ),
   check(

@@ -562,3 +562,25 @@ test("React version check only compares simple direct dependency ranges", () => 
     rmSync(p, { recursive: true, force: true });
   }
 });
+
+test("environment template comparison points to the missing declaration without exposing names or values", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-env-location-"));
+  try {
+    const rule = checks.find((c) => c.id === "ENV-002");
+    writeFileSync(
+      join(p, ".env.example"),
+      "# example\r\nexport EXISTING=placeholder\r\nMISSING_NAME=secret-value\r\n",
+    );
+    writeFileSync(join(p, ".env"), "EXISTING=another-secret\r\n");
+    const result = scan(p, { checks: [rule] });
+    assert.deepEqual(result.findings[0].location, {
+      path: ".env.example",
+      line: 3,
+    });
+    const output = JSON.stringify(result);
+    for (const secret of ["MISSING_NAME", "secret-value", "another-secret"])
+      assert(!output.includes(secret));
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
