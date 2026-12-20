@@ -45,7 +45,7 @@ Counts vary with the project. Checks are heuristic and can miss problems or prod
 | `init`                                      | Create a configuration file without overwriting an existing one.                                                           |
 | `list-checks`, `--help`, `--version`        | List rules or show CLI information.                                                                                        |
 
-Exit code 0 means no error findings; 1 means an error finding or, with `--strict`, a warning; 2 means invalid input or a check execution failure. Redirect standard output to a file to save a report. A `failed` check was not successfully evaluated; do not treat it as a pass.
+Exit code 0 means no error findings; 1 means an error finding or, with `--strict`, a warning; 2 means invalid input or a check execution failure. Redirect standard output to a file to save a report. Text output uses color only in interactive terminals; set `NO_COLOR` to disable it. A `failed` check was not successfully evaluated; do not treat it as a pass.
 
 The only fix creates a missing `.gitignore` with `node_modules/`, `.env` and `.env.local`; the implementation checks for existing entries, including symlinks, and requests exclusive creation. Windows and concurrent filesystem changes can still introduce race conditions. It does not remove previously tracked files from Git or guarantee all secret files are ignored. Review the file and your Git status afterwards.
 

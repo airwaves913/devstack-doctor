@@ -3,6 +3,7 @@ import { scan, checks } from "./core.js";
 import { markdown, sarif } from "./reporters.js";
 import { fix } from "./fix.js";
 import { init } from "./init.js";
+import { severityLabel, shouldColor } from "./utils/color.js";
 const args = process.argv.slice(2);
 const command = args[0]?.startsWith("-") ? "scan" : (args.shift() ?? "scan");
 const usage =
@@ -95,7 +96,7 @@ else {
   }
   for (const f of result.findings)
     console.log(
-      `\n${f.severity.toUpperCase()} ${f.id}: ${f.description}\n  ${f.remedy}`,
+      `\n${severityLabel(f.severity, shouldColor(process.stdout.isTTY, process.env))} ${f.id}: ${f.description}\n  ${f.remedy}`,
     );
 }
 if (result.failed.length) {
