@@ -339,7 +339,10 @@ export const checks: Check[] = [
     "Next.js project has no build script",
     "warning",
     "Add a Next.js build script.",
-    (c) => (c.pkg && dependencies(c).next ? !scripts(c).build : null),
+    (c) =>
+      c.pkg && (c.framework === "nextjs" || dependencies(c).next)
+        ? !scripts(c).build
+        : null,
   ),
   check(
     "DOC-002",

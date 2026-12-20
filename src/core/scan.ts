@@ -15,6 +15,7 @@ import type { Check, Finding, PathStatus } from "./types.js";
 const MAX_FILE_BYTES = 1024 * 1024;
 export interface ScanOptions {
   checks?: readonly Check[];
+  framework?: "nextjs";
 }
 export function scan(root: string, options: ScanOptions = {}) {
   const base = resolve(root);
@@ -163,7 +164,7 @@ export function scan(root: string, options: ScanOptions = {}) {
   } catch {
     /* invalid JSON is handled by a check */
   }
-  const ctx = { status, has, read, list, pkg };
+  const ctx = { status, has, read, list, pkg, framework: options.framework };
   const findings: Finding[] = [],
     failed: string[] = [],
     passedIds: string[] = [],
@@ -193,6 +194,7 @@ export function scan(root: string, options: ScanOptions = {}) {
     version: "0.1.0",
     checks: selected.length,
     technologies: detectTechnologies(ctx),
+    framework: options.framework ?? null,
     excludedIds,
     passed: passedIds.length,
     skipped: skippedIds.length,

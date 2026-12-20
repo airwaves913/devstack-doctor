@@ -206,3 +206,15 @@ test("invalid, oversized, and symlinked configuration fails closed without leaki
     assert.equal(run(p, "scan", "--json").status, 2);
     assert.equal(run(p, "init").status, 2);
   }));
+
+test("explicit Next.js framework selection enables the Next.js rule without a detected dependency", () =>
+  fixture((p) => {
+    writeFileSync(join(p, "package.json"), "{}");
+    const normal = JSON.parse(run(p, "scan", "--json").stdout);
+    assert(normal.skippedIds.includes("WEB-002"));
+    const forced = run(p, "scan", "--framework", "nextjs", "--json");
+    const report = JSON.parse(forced.stdout);
+    assert(report.findings.some((f) => f.id === "WEB-002"));
+    assert.equal(report.framework, "nextjs");
+    assert(!report.technologies.includes("Next.js"));
+  }));

@@ -8,6 +8,7 @@ export interface Context {
   read(path: string): string | undefined;
   list(path: string): string[] | undefined;
   pkg: Record<string, unknown> | undefined;
+  framework?: "nextjs";
 }
 /** Return true for a finding, false for a pass, or null when the check is not applicable. */
 export interface Check {

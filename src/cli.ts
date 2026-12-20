@@ -65,7 +65,12 @@ let result: ReturnType<typeof scan>;
 try {
   result = scan(
     process.cwd(),
-    framework ? { checks: checks.filter((c) => c.id !== "WEB-001") } : {},
+    framework
+      ? {
+          framework: "nextjs",
+          checks: checks.filter((c) => c.id !== "WEB-001"),
+        }
+      : {},
   );
 } catch {
   console.error(
@@ -81,6 +86,7 @@ else {
   console.log(
     `DevStack Doctor — health ${result.score}/100\n${result.checks} checks: ${result.passed} passed, ${result.findings.length} findings, ${result.skipped} skipped, ${result.failed.length} failed\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
   );
+  if (result.framework) console.log(`Framework selection: ${result.framework}`);
   if (result.excludedIds.length)
     console.log(`Excluded: ${result.excludedIds.join(", ")}`);
   if (verbose) {

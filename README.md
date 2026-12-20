@@ -31,18 +31,18 @@ Counts vary with the project. Checks are heuristic and can miss problems or prod
 
 ## Commands
 
-| Command                                     | Behavior                                                                    |
-| ------------------------------------------- | --------------------------------------------------------------------------- |
-| `devstack-doctor` or `devstack-doctor scan` | Scan the current directory.                                                 |
-| `scan --json` or `scan --format json`       | JSON report.                                                                |
-| `scan --format markdown`                    | Markdown report.                                                            |
-| `scan --format sarif`                       | SARIF 2.1.0 report, currently without source locations.                     |
-| `scan --strict`                             | Fail on warnings as well as errors.                                         |
-| `scan --verbose`                            | Include passed and skipped rule IDs in text output.                         |
-| `scan --framework nextjs`                   | Run general checks and the Next.js check, omitting the Vite-specific check. |
-| `fix --dry-run`                             | Preview the currently supported fix.                                        |
-| `fix`                                       | Explicitly apply that fix.                                                  |
-| `list-checks`, `--help`, `--version`        | List rules or show CLI information.                                         |
+| Command                                     | Behavior                                                                                                                   |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `devstack-doctor` or `devstack-doctor scan` | Scan the current directory.                                                                                                |
+| `scan --json` or `scan --format json`       | JSON report.                                                                                                               |
+| `scan --format markdown`                    | Markdown report.                                                                                                           |
+| `scan --format sarif`                       | SARIF 2.1.0 report, currently without source locations.                                                                    |
+| `scan --strict`                             | Fail on warnings as well as errors.                                                                                        |
+| `scan --verbose`                            | Include passed and skipped rule IDs in text output.                                                                        |
+| `scan --framework nextjs`                   | Run general checks and force Next.js applicability when a package manifest is available, omitting the Vite-specific check. |
+| `fix --dry-run`                             | Preview the currently supported fix.                                                                                       |
+| `fix`                                       | Explicitly apply that fix.                                                                                                 |
+| `list-checks`, `--help`, `--version`        | List rules or show CLI information.                                                                                        |
 
 Exit code 0 means no error findings; 1 means an error finding or, with `--strict`, a warning; 2 means invalid input or a check execution failure. Redirect standard output to a file to save a report. A `failed` check was not successfully evaluated; do not treat it as a pass.
 
