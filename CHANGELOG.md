@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Allow CLI output to flush before exiting, including when output is piped.
+
 - Count attributed external commit contributors separately from merged pull-request authors in optional community metrics.
 
 - Summarize completed checks and finding counts by severity separately from skips and failed checks.

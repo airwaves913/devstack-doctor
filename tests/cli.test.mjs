@@ -11,8 +11,9 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fix } from "../dist/fix.js";
+import { checks } from "../dist/core.js";
 import { markdown, sarif } from "../dist/reporters.js";
 const cli = resolve("dist/cli.js");
 function fixture(fn) {
@@ -29,6 +30,37 @@ function run(p, ...args) {
     encoding: "utf8",
   });
 }
+test("verbose rule listing is complete when stdout is consumed slowly", async () => {
+  const child = spawn(process.execPath, [cli, "list-checks", "--verbose"], {
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let output = "",
+    errors = "";
+  child.stdout.setEncoding("utf8");
+  child.stderr.setEncoding("utf8");
+  child.stdout.pause();
+  child.stdout.on("data", (part) => {
+    output += part;
+  });
+  child.stderr.on("data", (part) => {
+    errors += part;
+  });
+  const closed = new Promise((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (code, signal) => resolve({ code, signal }));
+  });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  child.stdout.resume();
+  assert.deepEqual(await closed, { code: 0, signal: null });
+  assert.equal(errors, "");
+  const expected = checks
+    .map(
+      (c) =>
+        `${c.id} [${c.severity}] ${c.description}\n  Why: ${c.rationale}\n  Remedy: ${c.remedy}\n`,
+    )
+    .join("");
+  assert.equal(output.replace(/\r\n/g, "\n"), expected);
+});
 test("fix dry run creates nothing and fix only creates once", () =>
   fixture((p) => {
     let r = run(p, "fix", "--dry-run");
