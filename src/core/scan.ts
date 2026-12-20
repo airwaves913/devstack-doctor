@@ -73,9 +73,15 @@ export function scan(root: string, options: ScanOptions = {}) {
     if (cache.has(p)) return cache.get(p);
     let value: string | undefined, fd: number | undefined;
     try {
-      const f = safe(p);
+      const f = inspect(p, "file").path;
       if (f) {
-        fd = openSync(f, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
+        // O_NONBLOCK prevents a swapped FIFO from hanging before fstat on POSIX.
+        fd = openSync(
+          f,
+          constants.O_RDONLY |
+            (constants.O_NOFOLLOW || 0) |
+            (constants.O_NONBLOCK || 0),
+        );
         const stat = fstatSync(fd);
         if (stat.isFile() && stat.size <= MAX_FILE_BYTES) {
           const buffer = Buffer.allocUnsafe(MAX_FILE_BYTES + 1);
