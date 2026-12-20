@@ -1,3 +1,4 @@
+import { gitEnvironmentChecks } from "./security/git-environment.js";
 import { reactChecks } from "./frameworks/react.js";
 import { rationales } from "./rationales.js";
 import { finalStageUser } from "./deployment/dockerfile.js";
@@ -524,6 +525,7 @@ const definitions: Check[] = [
   ...composeChecks,
   ...deploymentConfigChecks,
   ...environmentSecurityChecks,
+  ...gitEnvironmentChecks,
 ];
 
 export const checks: Check[] = definitions.map((check) => {

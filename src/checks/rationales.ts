@@ -1,5 +1,7 @@
 /** Human-readable rationale for each built-in diagnostic, independent of project input. */
 export const rationales: Readonly<Record<string, string>> = {
+  "GIT-005":
+    "Local environment variants can contain secrets even when the base .env file is already ignored; ignore rules do not untrack files already committed.",
   "REACT-001":
     "React DOM generally expects a compatible React major version; mismatched direct dependencies can cause installation or runtime problems.",
   "DOC-001":

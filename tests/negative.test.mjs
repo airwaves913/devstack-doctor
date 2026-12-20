@@ -1,10 +1,17 @@
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  writeFileSync,
+  rmSync,
+  mkdirSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "GIT-005": { ".gitignore": ".env.local\n", ".env.local": "TOKEN=example" },
   "REACT-001": {
     "package.json":
       '{"dependencies":{"react":"^18.2.0","react-dom":"~18.3.0"}}',
@@ -580,6 +587,41 @@ test("environment template comparison points to the missing declaration without 
     const output = JSON.stringify(result);
     for (const secret of ["MISSING_NAME", "secret-value", "another-secret"])
       assert(!output.includes(secret));
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("local environment ignore check respects negation, missing inputs and unsafe paths", (t) => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-env-ignore-"));
+  try {
+    const rule = checks.find((c) => c.id === "GIT-005");
+    const run = () => scan(p, { checks: [rule] });
+    assert.equal(run().skipped, 1);
+    writeFileSync(join(p, ".env.production.local"), "SECRET=private-value\n");
+    assert.equal(run().skipped, 1);
+    writeFileSync(join(p, ".gitignore"), ".env.*.local\n");
+    assert.equal(run().passed, 1);
+    writeFileSync(
+      join(p, ".gitignore"),
+      ".env.*.local\n!.env.production.local\n",
+    );
+    let r = run();
+    assert.equal(r.findings[0].id, "GIT-005");
+    assert(!JSON.stringify(r).includes("private-value"));
+    writeFileSync(join(p, ".gitignore"), ".env.*.local\n");
+    try {
+      symlinkSync(join(p, "missing"), join(p, ".env.test.local"));
+    } catch (e) {
+      if (e.code === "EPERM" || e.code === "EACCES") {
+        t.skip("symlink creation not permitted");
+        return;
+      }
+      throw e;
+    }
+    r = run();
+    assert.equal(r.skipped, 1);
+    assert.equal(r.findings.length, 0);
   } finally {
     rmSync(p, { recursive: true, force: true });
   }

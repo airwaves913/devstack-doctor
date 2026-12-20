@@ -12,6 +12,13 @@ import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
   [
+    "GIT-005",
+    {
+      ".gitignore": "node_modules/\n",
+      ".env.production.local": "TOKEN=example",
+    },
+  ],
+  [
     "REACT-001",
     {
       "package.json":
