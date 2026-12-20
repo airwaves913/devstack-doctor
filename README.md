@@ -9,10 +9,12 @@ DevStack Doctor is an early local CLI that inspects selected project configurati
 Requires Node.js 20.19 or newer and npm. From this source directory:
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm test
 npm run build
 ```
+
+The repository's `.npmrc` disables dependency lifecycle scripts during installation; the explicit `--ignore-scripts` flag also applies when that configuration is absent. Explicit commands such as `npm test` and `npm run build` still run their named scripts.
 
 In the project to inspect, run `node /absolute/path/to/devstack-doctor/dist/cli.js scan`. On Windows use the appropriate absolute path. The npm package is not published; `npx devstack-doctor` should only be used after a verified release.
 
@@ -96,7 +98,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
-      - run: npm ci && npm run build
+      - run: npm ci --ignore-scripts && npm run build
         working-directory: doctor-tool
       - run: node ../doctor-tool/dist/cli.js scan --strict --format sarif > doctor.sarif
         working-directory: project

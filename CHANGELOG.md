@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Disable dependency lifecycle scripts during repository installation and CI, with an offline regression test.
+
 - Prepare first npm publication through explicitly authorized staging, with an owner-reviewed GitHub environment and separate npm 2FA approval.
 
 - Record a successful no-publication GitHub release rehearsal and the resulting artifact checksum.
