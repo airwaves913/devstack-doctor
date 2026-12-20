@@ -2,15 +2,15 @@
 
 These are proposed, unimplemented tasks. Three security and precision tasks are tracked as GitHub issues #1–#3; other entries remain proposals until reviewed. Difficulty is an estimate; labels can be combined.
 
-## 1. Support lowercase README filenames
+## 1. Recognize additional project documentation conventions
 
-- Labels: `good first issue`
-- Problem: DOC-001 treats common README variants as absent.
-- Expected result: Recognize documented case and extension variants without traversing directories.
-- Modules: `src/checks/index.ts`
-- Acceptance criteria: Recognize documented case and extension variants without traversing directories. Preserve existing behavior outside the change.
+- Labels: `good first issue`, `documentation`
+- Problem: The README check recognizes common filenames but cannot discover less common documentation entry points such as a package-specific docs index.
+- Expected result: Support a documented, conservative set of additional entry points without recursively traversing arbitrary project content.
+- Modules: `src/checks/index.ts, tests, README.md`
+- Acceptance criteria: Existing README variants continue to pass, and unrelated or inaccessible files do not create misleading results.
 - Difficulty: easy
-- Tests: Fixtures with README, README.txt, README.md, and no README.
+- Tests: Fixtures for each supported entry point, missing documents, symlinks, and ambiguous layouts.
 
 ## 2. Show reasons for skipped checks
 

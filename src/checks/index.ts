@@ -85,7 +85,20 @@ export const checks: Check[] = [
     "README is missing",
     "recommendation",
     "Add a README describing setup.",
-    (c) => missingFile(c, "README.md"),
+    (c) =>
+      noneOfFiles(c, [
+        "README.md",
+        "README.MD",
+        "README",
+        "README.txt",
+        "README.rst",
+        "README.markdown",
+        "readme.md",
+        "readme",
+        "readme.txt",
+        "readme.rst",
+        "readme.markdown",
+      ]),
   ),
   check(
     "GIT-001",

@@ -353,3 +353,26 @@ test("TOML checks skip limits and ambiguous Wrangler alternatives, without leaki
     rmSync(p, { recursive: true, force: true });
   }
 });
+
+test("documentation check recognizes common README variants", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-readme-"));
+  try {
+    const rule = checks.find((c) => c.id === "DOC-001");
+    for (const name of [
+      "README",
+      "readme.md",
+      "README.rst",
+      "README.txt",
+      "README.markdown",
+    ]) {
+      const file = join(p, name);
+      writeFileSync(file, "documentation");
+      const result = scan(p, { checks: [rule] });
+      assert.equal(result.passed, 1, name);
+      rmSync(file);
+    }
+    assert.equal(scan(p, { checks: [rule] }).findings[0].id, "DOC-001");
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
