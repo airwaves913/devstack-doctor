@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Skip GitHub Actions checks when YAML has an invalid workflow, job or steps shape instead of reporting a pass.
+
 - Detect JavaScript from selected regular-file entry points and add a contributor quick start.
 
 - Disable dependency lifecycle scripts during repository installation and CI, with an offline regression test.

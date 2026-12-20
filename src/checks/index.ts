@@ -87,7 +87,25 @@ const workflows = (c: Context): unknown[] | undefined => {
         c.noteSkip("unsupported_input");
         return;
       }
-      results.push(doc.toJS({ maxAliasCount: 0 }));
+      const parsed = doc.toJS({ maxAliasCount: 0 });
+      const workflow = object(parsed),
+        jobs = object(workflow?.jobs);
+      if (
+        !workflow ||
+        !jobs ||
+        Object.values(jobs).some((raw) => {
+          const job = object(raw);
+          if (!job) return true;
+          if (job.steps === undefined) return typeof job.uses !== "string";
+          return (
+            !Array.isArray(job.steps) || job.steps.some((step) => !object(step))
+          );
+        })
+      ) {
+        c.noteSkip("invalid_input");
+        return;
+      }
+      results.push(parsed);
     } catch {
       c.noteSkip("unsupported_input");
       return;

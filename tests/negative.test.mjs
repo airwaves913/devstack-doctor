@@ -201,6 +201,42 @@ test("workflow checks skip malformed, alias-containing or too-large workflow inp
   }
 });
 
+test("workflow checks skip invalid YAML structures and accept reusable jobs", () => {
+  const dir = mkdtempSync(join(tmpdir(), "doctor-workflow-shape-"));
+  try {
+    const wf = join(dir, ".github", "workflows");
+    mkdirSync(wf, { recursive: true });
+    const file = join(wf, "ci.yml");
+    const selected = checks.filter((c) => c.id.startsWith("GHA-"));
+    for (const body of [
+      "[]\n",
+      "on: push\n",
+      "jobs: []\n",
+      "jobs:\n  test: false\n",
+      "jobs:\n  test:\n    steps: nope\n",
+      "jobs:\n  test:\n    steps:\n      - nope\n",
+      "jobs:\n  test:\n    name: missing steps and reusable workflow\n",
+    ]) {
+      writeFileSync(file, body);
+      const report = scan(dir, { checks: selected });
+      assert.equal(report.skipped, 3);
+      assert.equal(report.passed, 0);
+      assert(
+        report.skippedDetails.every((item) => item.reason === "invalid_input"),
+      );
+    }
+    writeFileSync(
+      file,
+      "on: workflow_dispatch\njobs:\n  call:\n    uses: owner/repo/.github/workflows/reusable.yml@v1\n",
+    );
+    const valid = scan(dir, { checks: selected });
+    assert.equal(valid.passed, 3);
+    assert.equal(valid.skipped, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("environment comparison avoids leaking values and skips absent files", () => {
   const p = mkdtempSync(join(tmpdir(), "doctor-env-"));
   try {
