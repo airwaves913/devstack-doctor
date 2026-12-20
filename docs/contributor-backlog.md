@@ -112,15 +112,15 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: medium
 - Tests: Test matrix must fail when an incorrect finding is introduced.
 
-## 12. Validate SARIF against the official schema
+## 12. Test SARIF with an independent consumer
 
 - Labels: `testing`
-- Problem: Current SARIF tests inspect only selected fields.
-- Expected result: Validate empty and populated reports with an offline pinned schema.
+- Problem: Schema-valid SARIF may still be interpreted differently by code-scanning consumers.
+- Expected result: Exercise representative reports with a maintained independent SARIF consumer.
 - Modules: `tests, src/reporters.ts`
-- Acceptance criteria: Validate empty and populated reports with an offline pinned schema. Preserve existing behavior outside the change.
+- Acceptance criteria: Verify results with and without locations and document any consumer-specific limitations; preserve offline scans.
 - Difficulty: medium
-- Tests: Schema validation plus representative findings and levels.
+- Tests: Consumer integration with representative findings, levels and locations.
 
 ## 13. Harden against concurrent directory replacement
 

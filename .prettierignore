@@ -1,3 +1,4 @@
 node_modules/
 dist/
 package-lock.json
+tests/fixtures/sarif/sarif-schema-2.1.0.json

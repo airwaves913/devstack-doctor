@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Validate representative SARIF reports against the pinned OASIS 2.1.0 schema in offline tests.
+
 - Allow CLI output to flush before exiting, including when output is piped.
 
 - Count attributed external commit contributors separately from merged pull-request authors in optional community metrics.
