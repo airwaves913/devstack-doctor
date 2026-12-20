@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Verify npm staging sends the unchanged tarball to a local test registry without publishing externally.
+
 - Skip GitHub Actions checks when YAML has an invalid workflow, job or steps shape instead of reporting a pass.
 
 - Detect JavaScript from selected regular-file entry points and add a contributor quick start.
