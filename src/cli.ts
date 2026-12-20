@@ -91,7 +91,7 @@ else if (format === "sarif")
   console.log(JSON.stringify(sarif(result, process.cwd()), null, 2));
 else {
   console.log(
-    `DevStack Doctor — health ${result.score}/100\n${result.checks} checks: ${result.passed} passed, ${result.findings.length} findings, ${result.skipped} skipped, ${result.failed.length} failed\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
+    `DevStack Doctor — health ${result.score}/100\n${result.checks} checks: ${result.executed} executed, ${result.passed} passed, ${result.findings.length} findings, ${result.skipped} skipped, ${result.failed.length} failed\nFindings: ${result.counts.errors} errors, ${result.counts.warnings} warnings, ${result.counts.recommendations} recommendations\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
   );
   if (result.framework) console.log(`Framework selection: ${result.framework}`);
   if (result.excludedIds.length)

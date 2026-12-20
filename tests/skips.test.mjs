@@ -105,6 +105,12 @@ test("CLI reports skip reasons consistently in text, JSON, Markdown and SARIF", 
       sarif.runs[0].properties.skippedDetails,
       json.skippedDetails,
     );
+    assert.equal(sarif.runs[0].properties.executed, json.executed);
+    assert.deepEqual(sarif.runs[0].properties.counts, json.counts);
+    assert.equal(
+      json.checks,
+      json.executed + json.skipped + json.failed.length,
+    );
   } finally {
     rmSync(p, { recursive: true, force: true });
   }
@@ -130,6 +136,41 @@ test("built-in checks identify unsupported versions, ambiguous configurations an
     assert.equal(reasons["DOCKER-004"], "unsupported_input");
     assert.equal(reasons["CF-001"], "unsupported_input");
     assert.equal(reasons["CF-002"], "unsupported_input");
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("executed and severity totals distinguish findings, passes, skips and failures", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-summary-"));
+  try {
+    const rule = (id, severity, run) => ({
+      id,
+      description: "Example",
+      severity,
+      remedy: "Review.",
+      run,
+    });
+    const r = scan(p, {
+      checks: [
+        rule("E", "error", () => true),
+        rule("W", "warning", () => true),
+        rule("R", "recommendation", () => true),
+        rule("P", "warning", () => false),
+        rule("S", "warning", () => null),
+        rule("F", "warning", () => {
+          throw Error("private-error");
+        }),
+      ],
+    });
+    assert.equal(r.checks, 6);
+    assert.equal(r.executed, 4);
+    assert.equal(r.passed, 1);
+    assert.equal(r.skipped, 1);
+    assert.equal(r.failed.length, 1);
+    assert.deepEqual(r.counts, { errors: 1, warnings: 1, recommendations: 1 });
+    assert.equal(r.checks, r.executed + r.skipped + r.failed.length);
+    assert(!JSON.stringify(r).includes("private-error"));
   } finally {
     rmSync(p, { recursive: true, force: true });
   }

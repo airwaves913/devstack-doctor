@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Summarize completed checks and finding counts by severity separately from skips and failed checks.
+
 - Report bounded, non-sensitive skip hints across JSON, Markdown, SARIF and verbose text output.
 
 - Include `.env.*.local` in newly generated ignore rules while keeping `.env.example` visible.

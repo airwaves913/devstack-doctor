@@ -101,6 +101,8 @@ test("report rendering escapes markdown and does not invent locations", () => {
   const r = {
     version: "0.1.0",
     checks: 1,
+    executed: 1,
+    counts: { errors: 0, warnings: 0, recommendations: 1 },
     passed: 0,
     skipped: 0,
     score: 99,

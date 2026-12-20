@@ -299,9 +299,17 @@ export function scan(root: string, options: ScanOptions = {}) {
   findings.sort(
     (a, b) => severityOrder[a.severity] - severityOrder[b.severity],
   );
+  const counts = {
+    errors: findings.filter((f) => f.severity === "error").length,
+    warnings: findings.filter((f) => f.severity === "warning").length,
+    recommendations: findings.filter((f) => f.severity === "recommendation")
+      .length,
+  };
   return {
     version: "0.1.0",
     checks: selected.length,
+    executed: passedIds.length + findings.length,
+    counts,
     technologies: detectTechnologies(ctx),
     framework: options.framework ?? null,
     excludedIds,
