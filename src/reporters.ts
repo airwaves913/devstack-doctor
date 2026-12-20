@@ -1,6 +1,7 @@
 import { resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { checks, type scan } from "./core.js";
+import type { Finding } from "./core/types.js";
 type Report = ReturnType<typeof scan>;
 const levels = {
   error: "error",
@@ -52,6 +53,12 @@ export function markdown(report: Report): string {
 }
 export function sarif(report: Report, root: string = process.cwd()): object {
   const hasLocations = report.findings.some((f) => f.location);
+  // Findings carry the actual rule metadata, including for trusted custom checks
+  // that reuse an ID from the built-in registry in a custom-only scan.
+  const rules = new Map<string, Finding>(
+    checks.map((check) => [check.id, check]),
+  );
+  for (const finding of report.findings) rules.set(finding.id, finding);
   return {
     version: "2.1.0",
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
@@ -62,7 +69,7 @@ export function sarif(report: Report, root: string = process.cwd()): object {
             name: "DevStack Doctor",
             version: report.version,
             informationUri: "https://github.com/airwaves913/devstack-doctor",
-            rules: checks.map((c) => ({
+            rules: [...rules.values()].map((c) => ({
               id: c.id,
               shortDescription: { text: c.description },
               fullDescription: { text: c.rationale ?? c.description },

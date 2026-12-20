@@ -115,8 +115,8 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 12. Test SARIF with an independent consumer
 
 - Labels: `testing`
-- Problem: Schema-valid SARIF may still be interpreted differently by code-scanning consumers.
-- Expected result: Exercise representative reports with a maintained independent SARIF consumer.
+- Problem: Schema-valid SARIF may still be interpreted differently by code-scanning consumers. A representative report passed a manual Microsoft SARIF Multitool 5.10.0 validation, but this is not automated and does not prove GitHub ingestion.
+- Expected result: Automate representative reports with a maintained independent SARIF consumer.
 - Modules: `tests, src/reporters.ts`
 - Acceptance criteria: Verify results with and without locations and document any consumer-specific limitations; preserve offline scans.
 - Difficulty: medium

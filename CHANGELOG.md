@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include metadata for custom findings in SARIF, even when a custom rule reuses a built-in ID.
+
 - Validate representative SARIF reports against the pinned OASIS 2.1.0 schema in offline tests.
 
 - Allow CLI output to flush before exiting, including when output is piped.
