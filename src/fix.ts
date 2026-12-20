@@ -7,7 +7,7 @@ export function fix(root: string, dryRun: boolean): FixResult {
   const result = createExclusive(
     root,
     ".gitignore",
-    "node_modules/\n.env\n.env.local\n",
+    "node_modules/\n.env\n.env.local\n.env.*.local\n",
     dryRun,
   );
   const cleanup = result.cleanupFailed
@@ -17,13 +17,14 @@ export function fix(root: string, dryRun: boolean): FixResult {
     return {
       status: "planned",
       message:
-        "Would create .gitignore with:\n  node_modules/\n  .env\n  .env.local",
+        "Would create .gitignore with:\n  node_modules/\n  .env\n  .env.local\n  .env.*.local",
     };
   if (result.status === "created")
     return {
       status: "created",
       message:
-        "Created .gitignore with node_modules/ and .env entries." + cleanup,
+        "Created .gitignore with node_modules/ and local environment-file entries." +
+        cleanup,
     };
   if (result.status === "exists")
     return {

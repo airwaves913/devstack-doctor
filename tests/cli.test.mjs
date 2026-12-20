@@ -1,3 +1,4 @@
+import ignore from "ignore";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import {
@@ -35,6 +36,7 @@ test("fix dry run creates nothing and fix only creates once", () =>
     assert.match(r.stdout, /Would create/);
     assert.match(r.stdout, /node_modules\//);
     assert.match(r.stdout, /\.env\.local/);
+    assert.match(r.stdout, /\.env\.\*\.local/);
     assert(!existsSync(join(p, ".gitignore")));
     r = run(p, "fix");
     assert.equal(r.status, 0);
@@ -319,4 +321,20 @@ test("verbose check list and reports include built-in rationales", () =>
       (r) => r.id === "GIT-001",
     );
     assert.equal(rule.fullDescription.text, finding.rationale);
+  }));
+
+test("generated ignore rules protect local environment variants without hiding the example", () =>
+  fixture((p) => {
+    const result = run(p, "fix");
+    assert.equal(result.status, 0);
+    const content = readFileSync(join(p, ".gitignore"), "utf8");
+    const ignored = ignore().add(content);
+    for (const path of [
+      ".env",
+      ".env.local",
+      ".env.production.local",
+      "node_modules/",
+    ])
+      assert(ignored.ignores(path), path);
+    assert.equal(ignored.ignores(".env.example"), false);
   }));

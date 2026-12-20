@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Include `.env.*.local` in newly generated ignore rules while keeping `.env.example` visible.
+
 - Create fix and initialization targets through an atomic no-replacement hard link; fail closed when the temporary and target filesystems differ.
 
 - Evaluate Docker user instructions in the final build stage and report the precise root-user line when known.
