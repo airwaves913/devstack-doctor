@@ -1,3 +1,6 @@
+import { deploymentConfigChecks } from "./deployment/config.js";
+import { composeChecks } from "./deployment/compose.js";
+import { environmentSecurityChecks } from "./security/environment.js";
 import { parse as parseJsonc, type ParseError } from "jsonc-parser";
 import { parseDocument } from "yaml";
 import ignore from "ignore";
@@ -389,18 +392,6 @@ export const checks: Check[] = [
     (c) => anyFile(c, ["id_rsa", "id_ed25519"]),
   ),
   check(
-    "DOCKER-006",
-    "Docker Compose enables privileged mode",
-    "warning",
-    "Remove privileged mode or document why it is necessary.",
-    (c) => {
-      const s = c.read("compose.yaml") ?? c.read("docker-compose.yml");
-      return s === undefined
-        ? null
-        : /^\s*privileged:\s*true\s*(?:#.*)?$/im.test(s);
-    },
-  ),
-  check(
     "GHA-001",
     "GitHub Actions workflow grants write-all permissions",
     "warning",
@@ -445,4 +436,7 @@ export const checks: Check[] = [
       );
     },
   ),
+  ...composeChecks,
+  ...deploymentConfigChecks,
+  ...environmentSecurityChecks,
 ];

@@ -12,15 +12,15 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: easy
 - Tests: Fixtures with README, README.txt, README.md, and no README.
 
-## 2. Detect additional Compose filenames
+## 2. Show reasons for skipped checks
 
-- Labels: `good first issue`
-- Problem: Compose detection and privileged check miss common canonical names.
-- Expected result: Recognize compose.yml and docker-compose.yaml as well as existing names.
-- Modules: `src/checks/index.ts, src/core/technology.ts`
-- Acceptance criteria: Recognize compose.yml and docker-compose.yaml as well as existing names. Preserve existing behavior outside the change.
-- Difficulty: easy
-- Tests: Fixtures for each name and missing files.
+- Labels: `good first issue`, `developer experience`
+- Problem: The report lists skipped rule IDs but does not explain whether a technology was absent or its input could not be inspected.
+- Expected result: Expose a small, documented set of non-sensitive skip reasons in verbose and machine-readable reports.
+- Modules: `src/core, src/reporters.ts, tests`
+- Acceptance criteria: Reasons are deterministic, contain no project values, and remain distinct from passing checks.
+- Difficulty: medium
+- Tests: Cover missing, unreadable, oversized and inapplicable inputs without printing file contents.
 
 ## 3. Detect JavaScript project signals
 
@@ -182,35 +182,35 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: hard
 - Tests: Localhost, TLS, remote, placeholder and redaction cases.
 
-## 19. Add Supabase configuration checks
+## 19. Validate Supabase TOML configuration
 
-- Labels: `framework support`
-- Problem: Detection exists but no Supabase-specific checks do.
-- Expected result: Add a narrow documented check for a real configuration risk.
+- Labels: `framework support`, `new check`
+- Problem: The existing Supabase check covers a public credential variable name but does not validate `supabase/config.toml`.
+- Expected result: Validate bounded TOML syntax without treating ordinary local development defaults as vulnerabilities.
 - Modules: `src/checks/frameworks, tests`
-- Acceptance criteria: Add a narrow documented check for a real configuration risk. Preserve existing behavior outside the change.
-- Difficulty: hard
-- Tests: Local-only and intentionally public cases must not trigger.
-
-## 20. Add Cloudflare Workers checks
-
-- Labels: `framework support`
-- Problem: Wrangler configuration is detected but not analyzed.
-- Expected result: Parse supported Wrangler configuration and validate one stable setting.
-- Modules: `src/checks/deployment, tests`
-- Acceptance criteria: Parse supported Wrangler configuration and validate one stable setting. Preserve existing behavior outside the change.
-- Difficulty: hard
-- Tests: TOML/JSONC variants, comments and malformed inputs.
-
-## 21. Add Vercel configuration validation
-
-- Labels: `framework support`
-- Problem: Vercel detection has no deployment checks.
-- Expected result: Validate clearly invalid vercel.json input without guessing framework defaults.
-- Modules: `src/checks/deployment, tests`
-- Acceptance criteria: Validate clearly invalid vercel.json input without guessing framework defaults. Preserve existing behavior outside the change.
+- Acceptance criteria: Correct TOML passes; malformed, inaccessible and absent configurations have distinct documented outcomes.
 - Difficulty: medium
-- Tests: Valid, invalid, missing, oversized and symlinked cases.
+- Tests: Valid, malformed, missing, oversized, symlink and secret-redaction fixtures.
+
+## 20. Add Cloudflare Wrangler TOML validation
+
+- Labels: `framework support`
+- Problem: Wrangler JSON/JSONC syntax is checked, but `wrangler.toml` is not validated.
+- Expected result: Parse supported TOML safely and report only demonstrably invalid syntax.
+- Modules: `src/checks/deployment, tests`
+- Acceptance criteria: Respect documented configuration precedence and avoid guessing framework defaults.
+- Difficulty: medium
+- Tests: TOML, JSONC, ambiguous precedence, malformed and inaccessible fixtures.
+
+## 21. Validate Vercel configuration semantics
+
+- Labels: `framework support`
+- Problem: The Vercel check verifies JSON syntax but cannot identify invalid configuration fields or values.
+- Expected result: Validate a reviewed, versioned subset of the Vercel schema without network access during scans.
+- Modules: `src/checks/deployment, tests`
+- Acceptance criteria: Clearly invalid documented fields are reported, while valid unknown or future fields are not falsely rejected.
+- Difficulty: hard
+- Tests: Valid, invalid, future field and oversized configuration fixtures.
 
 ## 22. Support scan target path
 

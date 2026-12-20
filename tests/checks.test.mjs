@@ -11,6 +11,20 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
+  ["COMPOSE-001", { "compose.yaml": "services: [broken" }],
+  [
+    "POSTGRES-001",
+    {
+      "compose.yaml":
+        "services:\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n",
+    },
+  ],
+  ["VERCEL-001", { "vercel.json": "{ broken" }],
+  ["CF-001", { "wrangler.jsonc": "{ broken" }],
+  [
+    "SUPABASE-001",
+    { ".env.example": "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY=placeholder\n" },
+  ],
   ["TS-002", { "tsconfig.json": "{ broken" }],
   [
     "ENV-002",

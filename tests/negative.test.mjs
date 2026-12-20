@@ -5,6 +5,16 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "COMPOSE-001": {
+    "compose.yml": "services:\n  db:\n    image: postgres:16\n",
+  },
+  "POSTGRES-001": {
+    "compose.yml":
+      "services:\n  db:\n    image: postgres:16\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: scram-sha-256\n",
+  },
+  "VERCEL-001": { "vercel.json": '{"version":2}' },
+  "CF-001": { "wrangler.jsonc": '{ /* comment */ "name": "worker", }' },
+  "SUPABASE-001": { ".env.example": "SUPABASE_SERVICE_ROLE_KEY=placeholder\n" },
   "TS-002": {
     "tsconfig.json":
       '{ /* comments */ "compilerOptions": { "strict": true, }, }',
@@ -235,6 +245,75 @@ test("TypeScript configuration accepts JSONC and BOM while rejecting invalid roo
       assert.equal(report.findings.length, 1);
       assert(!JSON.stringify(report).includes("secret-value"));
     }
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("Compose checks parse services, honor file precedence, and never leak environment contents", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-compose-"));
+  try {
+    const selected = checks.filter((c) =>
+      ["COMPOSE-001", "DOCKER-006", "POSTGRES-001"].includes(c.id),
+    );
+    let r = scan(p, { checks: selected });
+    assert.equal(r.skipped, 3);
+    writeFileSync(
+      join(p, "compose.yaml"),
+      "services:\n  app:\n    image: example:1\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n    privileged: false\n",
+    );
+    writeFileSync(
+      join(p, "docker-compose.yml"),
+      "services:\n  db:\n    image: postgres:16\n    environment: [POSTGRES_HOST_AUTH_METHOD=trust]\n",
+    );
+    r = scan(p, { checks: selected });
+    assert.equal(r.findings.length, 0);
+    writeFileSync(
+      join(p, "compose.yaml"),
+      "services:\n  db:\n    image: postgres:16\n    privileged: true\n    environment: [POSTGRES_HOST_AUTH_METHOD=trust, PASSWORD=secret-value]\n",
+    );
+    r = scan(p, { checks: selected });
+    assert.deepEqual(
+      new Set(r.findings.map((f) => f.id)),
+      new Set(["DOCKER-006", "POSTGRES-001"]),
+    );
+    assert(!JSON.stringify(r).includes("secret-value"));
+    writeFileSync(join(p, "compose.yaml"), "services: [broken");
+    r = scan(p, { checks: selected });
+    assert(r.findings.some((f) => f.id === "COMPOSE-001"));
+    assert(r.skippedIds.includes("DOCKER-006"));
+    assert(r.skippedIds.includes("POSTGRES-001"));
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+test("deployment config and public Supabase key checks avoid ambiguous or commented inputs", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-deployment-"));
+  try {
+    const selected = checks.filter((c) =>
+      ["VERCEL-001", "CF-001", "SUPABASE-001"].includes(c.id),
+    );
+    writeFileSync(join(p, "vercel.json"), '\uFEFF{"version":2}');
+    writeFileSync(
+      join(p, "wrangler.jsonc"),
+      '{ // comment\n "name":"worker", }',
+    );
+    writeFileSync(
+      join(p, ".env.example"),
+      "# NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY=secret\nSUPABASE_SERVICE_ROLE_KEY=secret\n",
+    );
+    let r = scan(p, { checks: selected });
+    assert.equal(r.passed, 3);
+    writeFileSync(join(p, "wrangler.json"), "{}");
+    r = scan(p, { checks: selected });
+    assert(r.skippedIds.includes("CF-001"));
+    writeFileSync(
+      join(p, ".env.example"),
+      "VITE_SUPABASE_SERVICE_ROLE_KEY=secret-value\n",
+    );
+    r = scan(p, { checks: selected });
+    assert(r.findings.some((f) => f.id === "SUPABASE-001"));
+    assert(!JSON.stringify(r).includes("secret-value"));
   } finally {
     rmSync(p, { recursive: true, force: true });
   }
