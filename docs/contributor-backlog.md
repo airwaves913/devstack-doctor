@@ -145,10 +145,10 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 15. Expand secret redaction regression tests
 
 - Labels: `security`
-- Problem: Existing tests cover only selected values and renderers.
-- Expected result: Assert all report formats and error paths never emit fixture secrets.
+- Problem: End-to-end tests exercise all report formats with representative synthetic secrets and configuration errors, but not every parser and exceptional path.
+- Expected result: Extend redaction fixtures to cover additional parser failures, oversized inputs and inaccessible paths.
 - Modules: `tests, src/reporters.ts, src/cli.ts`
-- Acceptance criteria: Assert all report formats and error paths never emit fixture secrets. Preserve existing behavior outside the change.
+- Acceptance criteria: New cases verify both stdout and stderr, do not depend on real credentials, and identify the exercised failure or skip.
 - Difficulty: medium
 - Tests: Synthetic secrets only; test JSON, Markdown, SARIF and stderr.
 

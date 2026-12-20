@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Exercise report and error-path redaction end to end using synthetic project data.
+
 - Avoid excessive Dockerfile scan time on long sequences of blank lines and keep instruction matching within a line.
 
 - Clear generated build output before compiling and verify the packed CLI and TypeScript API from an offline installation.
