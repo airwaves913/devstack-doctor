@@ -6,24 +6,24 @@ import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
 import { parseDocument } from "yaml";
 
-test("release workflow separates artifact preparation from the approval-gated publisher", () => {
+test("release workflow separates rehearsal from approval-gated staging", () => {
   const doc = parseDocument(
     readFileSync(".github/workflows/publish.yml", "utf8"),
   );
   assert.deepEqual(doc.errors, []);
   const workflow = doc.toJS();
   const prepare = workflow.jobs.prepare,
-    publish = workflow.jobs.publish;
+    stage = workflow.jobs.stage;
   assert.match(prepare.if, /REHEARSE/);
-  assert.match(prepare.if, /PUBLISH/);
-  assert.match(publish.if, /PUBLISH/);
-  assert.doesNotMatch(publish.if, /REHEARSE/);
-  assert.equal(publish.needs, "prepare");
-  assert.equal(publish.environment, "npm-release");
+  assert.match(prepare.if, /STAGE/);
+  assert.match(stage.if, /STAGE/);
+  assert.doesNotMatch(stage.if, /REHEARSE/);
+  assert.equal(stage.needs, "prepare");
+  assert.equal(stage.environment, "npm-release");
   assert.equal(prepare.permissions?.["id-token"], undefined);
-  assert.equal(publish.permissions["id-token"], "write");
+  assert.equal(stage.permissions["id-token"], undefined);
   const prepCommands = prepare.steps.map((step) => step.run ?? "").join("\n");
-  assert.doesNotMatch(prepCommands, /npm\s+publish/);
+  assert.doesNotMatch(prepCommands, /npm\s+(?:stage\s+)?publish/);
   assert.match(prepCommands, /npm run test:package/);
   assert(
     prepare.steps.some((step) =>
@@ -31,15 +31,18 @@ test("release workflow separates artifact preparation from the approval-gated pu
     ),
   );
   assert(
-    publish.steps.some((step) =>
+    stage.steps.some((step) =>
       step.uses?.startsWith("actions/download-artifact@"),
     ),
   );
-  const command = publish.steps.find(
-    (step) => step.name === "Publish explicitly authorized initial release",
-  ).run;
-  assert(command.indexOf("sha256sum") < command.indexOf("npm publish"));
-  assert.match(command, /npm publish "\$tarball" --ignore-scripts/);
+  const step = stage.steps.find(
+    (item) => item.name === "Stage explicitly authorized initial release",
+  );
+  assert.equal(step.env.NODE_AUTH_TOKEN, "${{ secrets.NPM_STAGING_TOKEN }}");
+  const command = step.run;
+  assert(command.indexOf("sha256sum") < command.indexOf("npm stage publish"));
+  assert.match(command, /npm stage publish "\$tarball" --ignore-scripts/);
+  assert.doesNotMatch(command, /npm stage approve/);
 });
 
 test("release verification fails closed if the specified tarball is missing", () => {

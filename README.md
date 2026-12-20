@@ -70,7 +70,7 @@ Files are read through a bounded interface that rejects traversal and checks pat
 
 ## Integration and contribution
 
-For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. Selected checks, including environment-template, secret-pattern, Supabase, package and TypeScript syntax, Vercel, Wrangler JSON, Docker and Compose checks, include file and line locations; other checks currently omit them. The repository CI has passed on Linux, macOS and Windows; check the current workflow run for the commit being used. A no-publication release rehearsal has passed; the publishing job and its external approvals remain unverified. See [releasing](docs/releasing.md).
+For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. Selected checks, including environment-template, secret-pattern, Supabase, package and TypeScript syntax, Vercel, Wrangler JSON, Docker and Compose checks, include file and line locations; other checks currently omit them. The repository CI has passed on Linux, macOS and Windows; check the current workflow run for the commit being used. A no-publication release rehearsal has passed; the first-release staging job and npm authorization remain unverified. See [releasing](docs/releasing.md).
 
 ### GitHub Actions example
 

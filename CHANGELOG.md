@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Prepare first npm publication through explicitly authorized staging, with an owner-reviewed GitHub environment and separate npm 2FA approval.
+
 - Record a successful no-publication GitHub release rehearsal and the resulting artifact checksum.
 
 - Prepare and verify one release tarball before the protected publishing job, with a no-publication rehearsal mode.
