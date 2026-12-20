@@ -36,19 +36,28 @@ function compose(c: Context): Result {
     if (state === "unavailable") return { kind: "skip" };
     if (state === "missing") continue;
     const text = c.read(path);
-    if (text === undefined || Buffer.byteLength(text, "utf8") > 262144)
+    if (text === undefined) return { kind: "skip" };
+    if (Buffer.byteLength(text, "utf8") > 262144) {
+      c.noteSkip("limit_exceeded");
       return { kind: "skip" };
+    }
     try {
       const lines = new LineCounter();
       const doc = parseDocument(text, { uniqueKeys: true, lineCounter: lines });
-      if (doc.errors.length)
+      if (doc.errors.length) {
+        c.noteSkip("invalid_input");
         return {
           kind: "invalid",
           location: position(path, lines, doc.errors[0].pos[0]),
         };
-      if (doc.warnings.length) return { kind: "skip" };
+      }
+      if (doc.warnings.length) {
+        c.noteSkip("unsupported_input");
+        return { kind: "skip" };
+      }
       const value = object(doc.toJS({ maxAliasCount: 0 }));
-      if (!value)
+      if (!value) {
+        c.noteSkip("invalid_input");
         return {
           kind: "invalid",
           location: position(
@@ -57,8 +66,10 @@ function compose(c: Context): Result {
             isNode(doc.contents) ? doc.contents.range?.[0] : undefined,
           ),
         };
+      }
       return { kind: "valid", value, path, doc, lines };
     } catch {
+      c.noteSkip("unsupported_input");
       return { kind: "skip" };
     }
   }

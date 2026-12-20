@@ -10,7 +10,7 @@ import {
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checks } from "../checks/index.js";
 import { detectTechnologies } from "./technology.js";
-import type { Check, Finding, PathStatus } from "./types.js";
+import type { Check, Finding, PathStatus, SkipReason } from "./types.js";
 
 const MAX_FILE_BYTES = 1024 * 1024;
 export interface ScanOptions {
@@ -27,7 +27,24 @@ export function scan(root: string, options: ScanOptions = {}) {
   const available = options.checks ?? checks;
   if (new Set(available.map((c) => c.id)).size !== available.length)
     throw new Error("Check IDs must be unique.");
-  const cache = new Map<string, string | undefined>();
+  type CachedRead = { value: string } | { issue: SkipReason };
+  const cache = new Map<string, CachedRead>();
+  const priorities: SkipReason[] = [
+    "limit_exceeded",
+    "unavailable_input",
+    "invalid_input",
+    "unsupported_input",
+    "missing_input",
+    "not_applicable_or_unknown",
+  ];
+  let observations: Set<SkipReason> | undefined;
+  const noteSkip = (reason: SkipReason) => {
+    if (priorities.includes(reason)) observations?.add(reason);
+  };
+  const noteStatus = (state: PathStatus) => {
+    if (state === "missing") noteSkip("missing_input");
+    else if (state === "unavailable") noteSkip("unavailable_input");
+  };
   const inspect = (
     p: string,
     kind?: "file" | "directory",
@@ -65,25 +82,44 @@ export function scan(root: string, options: ScanOptions = {}) {
       };
     }
   };
-  const status = (p: string, kind?: "file" | "directory") =>
-    inspect(p, kind).status;
-  const safe = (p: string) => inspect(p).path;
+  const status = (p: string, kind?: "file" | "directory") => {
+    const state = inspect(p, kind).status;
+    noteStatus(state);
+    return state;
+  };
   const has = (p: string) => status(p) === "present";
   const read = (p: string): string | undefined => {
-    if (cache.has(p)) return cache.get(p);
-    let value: string | undefined, fd: number | undefined;
+    const prior = cache.get(p);
+    if (prior) {
+      if ("issue" in prior) {
+        noteSkip(prior.issue);
+        return;
+      }
+      return prior.value;
+    }
+    let entry: CachedRead, fd: number | undefined;
     try {
-      const f = inspect(p, "file").path;
-      if (f) {
+      const inspected = inspect(p, "file");
+      if (inspected.status !== "present" || !inspected.path) {
+        entry = {
+          issue:
+            inspected.status === "missing"
+              ? "missing_input"
+              : "unavailable_input",
+        };
+      } else {
         // O_NONBLOCK prevents a swapped FIFO from hanging before fstat on POSIX.
         fd = openSync(
-          f,
+          inspected.path,
           constants.O_RDONLY |
             (constants.O_NOFOLLOW || 0) |
             (constants.O_NONBLOCK || 0),
         );
         const stat = fstatSync(fd);
-        if (stat.isFile() && stat.size <= MAX_FILE_BYTES) {
+        if (!stat.isFile()) entry = { issue: "unavailable_input" };
+        else if (stat.size > MAX_FILE_BYTES)
+          entry = { issue: "limit_exceeded" };
+        else {
           const buffer = Buffer.allocUnsafe(MAX_FILE_BYTES + 1);
           let length = 0,
             count = 0;
@@ -91,35 +127,48 @@ export function scan(root: string, options: ScanOptions = {}) {
             count = readSync(fd, buffer, length, buffer.length - length, null);
             length += count;
           } while (count > 0 && length < buffer.length);
-          if (length <= MAX_FILE_BYTES)
-            value = buffer.toString("utf8", 0, length);
+          entry =
+            length <= MAX_FILE_BYTES
+              ? { value: buffer.toString("utf8", 0, length) }
+              : { issue: "limit_exceeded" };
         }
       }
     } catch {
-      /* Treat inaccessible or changing inputs as unavailable. */
+      entry = { issue: "unavailable_input" };
     } finally {
       if (fd !== undefined) closeSync(fd);
     }
-    cache.set(p, value);
-    return value;
+    cache.set(p, entry);
+    if ("issue" in entry) {
+      noteSkip(entry.issue);
+      return;
+    }
+    return entry.value;
   };
   const list = (path: string): string[] | undefined => {
-    const directory = safe(path);
-    if (!directory) return;
+    const inspected = inspect(path, "directory");
+    if (inspected.status !== "present" || !inspected.path) {
+      noteStatus(inspected.status);
+      return;
+    }
     try {
-      const handle = opendirSync(directory);
+      const handle = opendirSync(inspected.path);
       try {
         const names: string[] = [];
         let entry;
         while ((entry = handle.readSync()) !== null) {
           names.push(entry.name);
-          if (names.length > 128) return;
+          if (names.length > 128) {
+            noteSkip("limit_exceeded");
+            return;
+          }
         }
         return names.sort();
       } finally {
         handle.closeSync();
       }
     } catch {
+      noteSkip("unavailable_input");
       return;
     }
   };
@@ -172,16 +221,33 @@ export function scan(root: string, options: ScanOptions = {}) {
   } catch {
     /* invalid JSON is handled by a check */
   }
-  const ctx = { status, has, read, list, pkg, framework: options.framework };
+  const ctx = {
+    status,
+    has,
+    read,
+    list,
+    noteSkip,
+    pkg,
+    framework: options.framework,
+  };
   const findings: Finding[] = [],
     failed: string[] = [],
     passedIds: string[] = [],
-    skippedIds: string[] = [];
+    skippedIds: string[] = [],
+    skippedDetails: Array<{ id: string; reason: SkipReason }> = [];
   for (const c of selected) {
     try {
+      observations = new Set();
       const result = c.run(ctx);
-      if (result === null) skippedIds.push(c.id);
-      else if (
+      if (result === null) {
+        skippedIds.push(c.id);
+        skippedDetails.push({
+          id: c.id,
+          reason:
+            priorities.find((reason) => observations?.has(reason)) ??
+            "not_applicable_or_unknown",
+        });
+      } else if (
         result === true ||
         (typeof result === "object" && result !== null)
       ) {
@@ -225,6 +291,8 @@ export function scan(root: string, options: ScanOptions = {}) {
       else failed.push(c.id);
     } catch {
       failed.push(c.id);
+    } finally {
+      observations = undefined;
     }
   }
   const severityOrder = { error: 0, warning: 1, recommendation: 2 } as const;
@@ -241,6 +309,7 @@ export function scan(root: string, options: ScanOptions = {}) {
     skipped: skippedIds.length,
     passedIds,
     skippedIds,
+    skippedDetails,
     failed,
     score: Math.max(
       0,

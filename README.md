@@ -39,7 +39,7 @@ Counts vary with the project. Checks are heuristic and can miss problems or prod
 | `scan --format markdown`                    | Markdown report.                                                                                                           |
 | `scan --format sarif`                       | SARIF 2.1.0 report; selected checks include source locations.                                                              |
 | `scan --strict`                             | Fail on warnings as well as errors.                                                                                        |
-| `scan --verbose`                            | Include passed and skipped rule IDs in text output.                                                                        |
+| `scan --verbose`                            | Include passed IDs and skip hints in text output.                                                                          |
 | `scan --framework nextjs`                   | Run general checks and force Next.js applicability when a package manifest is available, omitting the Vite-specific check. |
 | `fix --dry-run`                             | Preview the currently supported fix.                                                                                       |
 | `fix`                                       | Explicitly apply that fix.                                                                                                 |
@@ -52,6 +52,8 @@ Exit code 0 means no error findings; 1 means an error finding or, with `--strict
 The only fix creates a missing `.gitignore` with `node_modules/`, `.env`, `.env.local` and `.env.*.local`. Both `fix` and `init` prepare content in the system temporary directory and atomically create the target as a hard link, so an existing final path, including a symlink introduced concurrently, is not replaced or followed. The temporary directory must be trusted, reside on the same filesystem as the project, and permit hard links; otherwise the operation fails without creating the target. Configure a trusted user-owned `TMPDIR` (Unix) or `TEMP` (Windows) on the project filesystem if needed. Dry-run does not verify hard-link availability. An attacker able to replace parent directories concurrently can still race these operations; do not run them while an untrusted process can alter the relevant paths. The fix does not remove already tracked files from Git or guarantee all secret files are ignored. Review the file and your Git status afterwards.
 
 The health score starts at 100 and subtracts 15 per error, 5 per warning and 1 per recommendation, with a minimum of 0. Skipped and failed checks do not change the score; inspect their counts. The score is a rough indicator, not a security rating.
+
+Reports include one non-sensitive hint per skipped check: `missing_input`, `unavailable_input`, `limit_exceeded`, `invalid_input`, `unsupported_input`, or `not_applicable_or_unknown`. A hint records an observed condition; it is not necessarily the only reason a check was skipped. When several conditions occur, the engine prioritizes limits, unavailable inputs, invalid inputs, unsupported inputs, then missing inputs. Skipped checks do not cause `--strict` to fail, so review them separately.
 
 ## Configuration
 

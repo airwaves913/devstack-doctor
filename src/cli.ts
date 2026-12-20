@@ -98,7 +98,9 @@ else {
     console.log(`Excluded: ${result.excludedIds.join(", ")}`);
   if (verbose) {
     console.log(`Passed: ${result.passedIds.join(", ") || "none"}`);
-    console.log(`Skipped: ${result.skippedIds.join(", ") || "none"}`);
+    console.log(
+      `Skipped: ${result.skippedDetails.map(({ id, reason }) => `${id} (${reason})`).join(", ") || "none"}`,
+    );
   }
   for (const f of result.findings)
     console.log(

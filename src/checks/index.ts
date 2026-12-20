@@ -62,16 +62,32 @@ const dependencies = (c: Context): Record<string, unknown> => ({
 });
 const workflows = (c: Context): unknown[] | undefined => {
   const names = c.list(".github/workflows")?.filter((n) => /\.ya?ml$/i.test(n));
-  if (!names?.length || names.length > 32) return;
+  if (!names?.length) return;
+  if (names.length > 32) {
+    c.noteSkip("limit_exceeded");
+    return;
+  }
   const results: unknown[] = [];
   for (const name of names) {
     const text = c.read(`.github/workflows/${name}`);
-    if (text === undefined || Buffer.byteLength(text, "utf8") > 262144) return;
+    if (text === undefined) return;
+    if (Buffer.byteLength(text, "utf8") > 262144) {
+      c.noteSkip("limit_exceeded");
+      return;
+    }
     try {
       const doc = parseDocument(text, { uniqueKeys: true });
-      if (doc.errors.length) return;
+      if (doc.errors.length) {
+        c.noteSkip("invalid_input");
+        return;
+      }
+      if (doc.warnings.length) {
+        c.noteSkip("unsupported_input");
+        return;
+      }
       results.push(doc.toJS({ maxAliasCount: 0 }));
     } catch {
+      c.noteSkip("unsupported_input");
       return;
     }
   }
@@ -278,7 +294,11 @@ const definitions: Check[] = [
       const text = c.read("Dockerfile");
       if (text === undefined) return null;
       const stage = finalStageUser(text);
-      return stage === undefined ? null : stage.user === undefined;
+      if (stage === undefined) {
+        c.noteSkip("unsupported_input");
+        return null;
+      }
+      return stage.user === undefined;
     },
   ),
   check(
@@ -297,7 +317,10 @@ const definitions: Check[] = [
       const text = c.read("Dockerfile");
       if (text === undefined) return null;
       const stage = finalStageUser(text);
-      if (stage === undefined) return null;
+      if (stage === undefined) {
+        c.noteSkip("unsupported_input");
+        return null;
+      }
       return /^(?:root|0)(?::.*)?$/.test(stage.user ?? "") && stage.line
         ? { path: "Dockerfile", line: stage.line }
         : false;

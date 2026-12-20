@@ -25,7 +25,14 @@ export const reactChecks: Check[] = [
       const values = dependencies as Record<string, unknown>;
       const react = major(values.react),
         dom = major(values["react-dom"]);
-      if (react === undefined || dom === undefined) return null;
+      if (react === undefined || dom === undefined) {
+        if (
+          typeof values.react === "string" &&
+          typeof values["react-dom"] === "string"
+        )
+          c.noteSkip("unsupported_input");
+        return null;
+      }
       if (react === dom) return false;
       const text = c.read("package.json");
       if (text === undefined) return true;

@@ -4,8 +4,11 @@ import type { Check, Context } from "../../core/types.js";
 /** A bounded syntax check. Parser limits and unreadable content are not syntax errors. */
 function invalidToml(c: Context, path: string): boolean | null {
   const text = c.read(path);
-  if (text === undefined || Buffer.byteLength(text, "utf8") > 262144)
+  if (text === undefined) return null;
+  if (Buffer.byteLength(text, "utf8") > 262144) {
+    c.noteSkip("limit_exceeded");
     return null;
+  }
   try {
     parse(text.replace(/^\uFEFF/, ""), {
       maxDepth: 64,
@@ -15,10 +18,16 @@ function invalidToml(c: Context, path: string): boolean | null {
     return false;
   } catch (error) {
     if (
-      !(error instanceof TomlError) ||
+      error instanceof TomlError &&
       error.message.includes("excessively nested structures")
-    )
+    ) {
+      c.noteSkip("limit_exceeded");
       return null;
+    }
+    if (!(error instanceof TomlError)) {
+      c.noteSkip("unsupported_input");
+      return null;
+    }
     return true;
   }
 }
@@ -48,8 +57,10 @@ export const tomlChecks: Check[] = [
         ["wrangler.json", "wrangler.jsonc"].some(
           (path) => c.status(path, "file") !== "missing",
         )
-      )
+      ) {
+        c.noteSkip("unsupported_input");
         return null;
+      }
       return invalidToml(c, "wrangler.toml");
     },
   },

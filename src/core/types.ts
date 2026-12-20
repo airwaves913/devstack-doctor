@@ -1,4 +1,11 @@
 export type PathStatus = "present" | "missing" | "unavailable";
+export type SkipReason =
+  | "missing_input"
+  | "unavailable_input"
+  | "limit_exceeded"
+  | "invalid_input"
+  | "unsupported_input"
+  | "not_applicable_or_unknown";
 export type Severity = "error" | "warning" | "recommendation";
 /** Read-only access to bounded project files. File contents must never be included in findings. */
 export interface Context {
@@ -7,6 +14,8 @@ export interface Context {
   has(path: string): boolean;
   read(path: string): string | undefined;
   list(path: string): string[] | undefined;
+  /** Record a non-sensitive reason if a check subsequently returns null. */
+  noteSkip(reason: SkipReason): void;
   pkg: Record<string, unknown> | undefined;
   framework?: "nextjs";
 }

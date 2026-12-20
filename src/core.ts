@@ -7,4 +7,5 @@ export type {
   FindingLocation,
   Severity,
   PathStatus,
+  SkipReason,
 } from "./core/types.js";

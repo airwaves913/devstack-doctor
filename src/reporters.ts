@@ -41,6 +41,11 @@ export function markdown(report: Report): string {
         `**Remedy:** ${escape(f.remedy)}`,
         "",
       );
+  if (report.skippedDetails?.length) {
+    lines.push("", "## Skipped checks", "");
+    for (const { id, reason } of report.skippedDetails)
+      lines.push(`- ${escape(id)}: ${escape(reason)}`);
+  }
   return lines.join("\n") + "\n";
 }
 export function sarif(report: Report, root: string = process.cwd()): object {
@@ -99,6 +104,7 @@ export function sarif(report: Report, root: string = process.cwd()): object {
           checks: report.checks,
           passed: report.passed,
           skipped: report.skipped,
+          skippedDetails: report.skippedDetails,
           failed: report.failed,
           technologies: report.technologies,
           framework: report.framework,

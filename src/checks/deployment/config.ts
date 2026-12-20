@@ -46,11 +46,12 @@ export const deploymentConfigChecks: Check[] = [
     run: (c) => {
       const candidates = ["wrangler.json", "wrangler.jsonc"];
       const states = candidates.map((path) => c.status(path, "file"));
-      if (
-        states.includes("unavailable") ||
-        states.filter((s) => s === "present").length !== 1
-      )
+      if (states.includes("unavailable")) return null;
+      const present = states.filter((s) => s === "present").length;
+      if (present !== 1) {
+        if (present > 1) c.noteSkip("unsupported_input");
         return null;
+      }
       return invalidJson(c, candidates[states.indexOf("present")], true);
     },
   },

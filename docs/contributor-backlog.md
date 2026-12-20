@@ -12,15 +12,15 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: easy
 - Tests: Fixtures for each supported entry point, missing documents, symlinks, and ambiguous layouts.
 
-## 2. Show reasons for skipped checks
+## 2. Add opt-in context for skipped checks
 
-- Labels: `good first issue`, `developer experience`
-- Problem: The report lists skipped rule IDs but does not explain whether a technology was absent or its input could not be inspected.
-- Expected result: Expose a small, documented set of non-sensitive skip reasons in verbose and machine-readable reports.
-- Modules: `src/core, src/reporters.ts, tests`
-- Acceptance criteria: Reasons are deterministic, contain no project values, and remain distinct from passing checks.
-- Difficulty: medium
-- Tests: Cover missing, unreadable, oversized and inapplicable inputs without printing file contents.
+- Labels: `help wanted`, `developer experience`
+- Problem: Skip hints identify a category but do not indicate which input needs attention when several files are relevant.
+- Expected result: Offer an explicit local-only diagnostic mode that identifies safe, known input paths where this is useful.
+- Modules: `src/core, src/cli.ts, tests, README.md`
+- Acceptance criteria: Default reports retain their current privacy properties; opt-in context cannot emit file contents, terminal controls, or arbitrary untrusted paths.
+- Difficulty: hard
+- Tests: Cover multiple inputs, unsafe filenames, control characters, disabled opt-in, and secret-redaction cases.
 
 ## 3. Detect JavaScript project signals
 
