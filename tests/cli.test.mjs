@@ -218,3 +218,34 @@ test("explicit Next.js framework selection enables the Next.js rule without a de
     assert.equal(report.framework, "nextjs");
     assert(!report.technologies.includes("Next.js"));
   }));
+
+test("secret findings include real SARIF line locations without values", () =>
+  fixture((p) => {
+    const token = "ghp_" + "a".repeat(36);
+    writeFileSync(
+      join(p, ".env.example"),
+      `# safe\n# second\nTOKEN=${token}\n`,
+    );
+    const json = JSON.parse(run(p, "scan", "--json").stdout);
+    const finding = json.findings.find((f) => f.id === "SEC-003");
+    assert.deepEqual(finding.location, { path: ".env.example", line: 3 });
+    assert(!JSON.stringify(json).includes(token));
+    const output = run(p, "scan", "--format", "sarif");
+    const sarifReport = JSON.parse(output.stdout);
+    const item = sarifReport.runs[0].results.find(
+      (f) => f.ruleId === "SEC-003",
+    );
+    assert.deepEqual(item.locations[0].physicalLocation, {
+      artifactLocation: { uri: ".env.example", uriBaseId: "%SRCROOT%" },
+      region: { startLine: 3 },
+    });
+    assert.match(
+      sarifReport.runs[0].originalUriBaseIds["%SRCROOT%"].uri,
+      /^file:/,
+    );
+    assert(!output.stdout.includes(token));
+    const md = run(p, "scan", "--format", "markdown").stdout;
+    assert.match(md, /\.env\.example:3/);
+    assert(!md.includes(token));
+    assert.match(run(p, "scan").stdout, /\.env\.example:3/);
+  }));

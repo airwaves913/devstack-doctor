@@ -36,7 +36,7 @@ Counts vary with the project. Checks are heuristic and can miss problems or prod
 | `devstack-doctor` or `devstack-doctor scan` | Scan the current directory.                                                                                                |
 | `scan --json` or `scan --format json`       | JSON report.                                                                                                               |
 | `scan --format markdown`                    | Markdown report.                                                                                                           |
-| `scan --format sarif`                       | SARIF 2.1.0 report, currently without source locations.                                                                    |
+| `scan --format sarif`                       | SARIF 2.1.0 report; selected checks include source locations.                                                              |
 | `scan --strict`                             | Fail on warnings as well as errors.                                                                                        |
 | `scan --verbose`                            | Include passed and skipped rule IDs in text output.                                                                        |
 | `scan --framework nextjs`                   | Run general checks and force Next.js applicability when a package manifest is available, omitting the Vite-specific check. |
@@ -63,7 +63,7 @@ Files are read through a bounded interface that rejects traversal and checks pat
 
 ## Integration and contribution
 
-For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. SARIF results currently have no source locations. The repository CI has passed on Linux, macOS and Windows; check the current workflow run for the commit being used. The manually gated publishing workflow has not yet been exercised. See [releasing](docs/releasing.md).
+For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. Three secret-pattern checks include precise file and line locations; other checks currently omit them. The repository CI has passed on Linux, macOS and Windows; check the current workflow run for the commit being used. The manually gated publishing workflow has not yet been exercised. See [releasing](docs/releasing.md).
 
 ### GitHub Actions example
 
@@ -92,7 +92,7 @@ jobs:
       - run: node .devstack-doctor-tool/dist/cli.js scan --strict --format sarif > doctor.sarif
 ```
 
-The report is written in the runner workspace; uploading it is a separate step. SARIF results lack locations and may therefore not appear as actionable code-scanning alerts in every consumer.
+The report is written in the runner workspace; uploading it is a separate step. The pinned example uses an earlier snapshot without locations. In current builds, only selected checks include locations, so other results may not appear as code-scanning alerts. When locations are present, SARIF includes the absolute project-root URI to resolve relative paths; review this metadata before sharing the report.
 
 ### Report examples
 

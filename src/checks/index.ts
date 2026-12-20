@@ -23,6 +23,18 @@ const textCheck =
     const s = c.read(file);
     return s === undefined ? null : pattern.test(s);
   };
+const locatedTextCheck =
+  (file: string, pattern: RegExp): Check["run"] =>
+  (c) => {
+    const text = c.read(file);
+    if (text === undefined) return null;
+    const match = pattern.exec(text);
+    if (!match) return false;
+    return {
+      path: file,
+      line: text.slice(0, match.index).split(/\r\n|\r|\n/).length,
+    };
+  };
 const missingFile = (c: Context, path: string): boolean | null => {
   const state = c.status(path, "file");
   return state === "unavailable" ? null : state === "missing";
@@ -293,7 +305,7 @@ export const checks: Check[] = [
     "Example environment contains a private key",
     "warning",
     "Remove private key material and rotate any exposed key.",
-    textCheck(
+    locatedTextCheck(
       ".env.example",
       /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
     ),
@@ -303,14 +315,14 @@ export const checks: Check[] = [
     "Example environment contains an AWS access key",
     "warning",
     "Remove the credential and rotate it if real.",
-    textCheck(".env.example", /\bAKIA[0-9A-Z]{16}\b/),
+    locatedTextCheck(".env.example", /\bAKIA[0-9A-Z]{16}\b/),
   ),
   check(
     "SEC-003",
     "Example environment contains a GitHub token",
     "warning",
     "Remove the credential and revoke it if real.",
-    textCheck(".env.example", /\bghp_[A-Za-z0-9]{36}\b/),
+    locatedTextCheck(".env.example", /\bghp_[A-Za-z0-9]{36}\b/),
   ),
   check(
     "TS-001",

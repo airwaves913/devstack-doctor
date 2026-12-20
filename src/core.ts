@@ -4,6 +4,7 @@ export type {
   Check,
   Context,
   Finding,
+  FindingLocation,
   Severity,
   PathStatus,
 } from "./core/types.js";

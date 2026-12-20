@@ -52,13 +52,13 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: medium
 - Tests: Tests for each status including inaccessible files and symlinks.
 
-## 6. Add rule-level source locations
+## 6. Extend source locations to more checks
 
 - Labels: `help wanted`
-- Problem: SARIF cannot navigate to the location of a finding.
-- Expected result: Represent only verified file and line locations and export them to SARIF.
+- Problem: SARIF has precise locations for three secret-pattern checks, but most other findings have no source location.
+- Expected result: Add precise locations to additional checks when a real source line can be established.
 - Modules: `src/core/types.ts, src/checks, src/reporters.ts`
-- Acceptance criteria: Represent only verified file and line locations and export them to SARIF. Preserve existing behavior outside the change.
+- Acceptance criteria: Report only verified file and line locations, preserve location-free results where no source exists, and avoid exposing values.
 - Difficulty: hard
 - Tests: SARIF schema and consumer tests with and without locations.
 

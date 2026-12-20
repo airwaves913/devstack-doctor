@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scan, checks } from "../dist/core.js";
+import { sarif } from "../dist/reporters.js";
 const base = {
   id: "CUSTOM-001",
   description: "Example",
@@ -142,5 +143,44 @@ test("missing-file rules skip inaccessible or symbolic-link targets", (t) => {
     assert.equal(result.findings.length, 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("custom locations must name a readable in-project line and never expose invalid paths", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-location-"));
+  try {
+    mkdirSync(join(p, "folder with space"));
+    writeFileSync(
+      join(p, "folder with space", "config.txt"),
+      "first\nsecond\n",
+    );
+    const rule = {
+      ...base,
+      run: () => ({ path: "folder with space/config.txt", line: 2 }),
+    };
+    let r = scan(p, { checks: [rule] });
+    assert.deepEqual(r.findings[0].location, {
+      path: "folder with space/config.txt",
+      line: 2,
+    });
+    const artifact = sarif(r, p).runs[0].results[0].locations[0]
+      .physicalLocation.artifactLocation;
+    assert.equal(artifact.uri, "folder%20with%20space/config.txt");
+    for (const location of [
+      { path: "../private", line: 1 },
+      { path: "folder with space/config.txt", line: 99 },
+      { path: "/private", line: 1 },
+      { path: "", line: 1 },
+      { path: "folder with space/config.txt", line: 1.5 },
+      { path: "\uD800", line: 1 },
+      { path: "folder with space\\config.txt", line: 1 },
+    ]) {
+      r = scan(p, { checks: [{ ...rule, run: () => location }] });
+      assert.deepEqual(r.failed, ["CUSTOM-001"]);
+      assert.equal(r.findings.length, 0);
+      assert(!JSON.stringify(r).includes("private"));
+    }
+  } finally {
+    rmSync(p, { recursive: true, force: true });
   }
 });

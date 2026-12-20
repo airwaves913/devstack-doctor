@@ -179,14 +179,46 @@ export function scan(root: string, options: ScanOptions = {}) {
     try {
       const result = c.run(ctx);
       if (result === null) skippedIds.push(c.id);
-      else if (result === true)
+      else if (
+        result === true ||
+        (typeof result === "object" && result !== null)
+      ) {
+        let location: { path: string; line: number } | undefined;
+        if (result !== true) {
+          const { path, line } = result;
+          if (
+            typeof path !== "string" ||
+            path.includes("\\") ||
+            path
+              .split("/")
+              .some((part) => !part || part === "." || part === "..") ||
+            isAbsolute(path) ||
+            [...path].some(
+              (ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127,
+            ) ||
+            !Number.isSafeInteger(line) ||
+            line < 1
+          )
+            throw new Error("Invalid location");
+          // Reject malformed Unicode before a reporter URI-encodes the path.
+          try {
+            path.split("/").forEach(encodeURIComponent);
+          } catch {
+            throw new Error("Invalid location");
+          }
+          const text = read(path);
+          if (text === undefined || line > text.split(/\r\n|\r|\n/).length)
+            throw new Error("Invalid location");
+          location = { path, line };
+        }
         findings.push({
           id: c.id,
           description: c.description,
           severity: c.severity,
           remedy: c.remedy,
+          ...(location ? { location } : {}),
         });
-      else if (result === false) passedIds.push(c.id);
+      } else if (result === false) passedIds.push(c.id);
       else failed.push(c.id);
     } catch {
       failed.push(c.id);

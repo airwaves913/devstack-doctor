@@ -10,12 +10,16 @@ export interface Context {
   pkg: Record<string, unknown> | undefined;
   framework?: "nextjs";
 }
-/** Return true for a finding, false for a pass, or null when the check is not applicable. */
+export interface FindingLocation {
+  path: string;
+  line: number;
+}
+/** Return a location or true for a finding, false for a pass, or null when not applicable. */
 export interface Check {
   id: string;
   description: string;
   severity: Severity;
   remedy: string;
-  run(context: Context): boolean | null;
+  run(context: Context): boolean | null | FindingLocation;
 }
-export type Finding = Omit<Check, "run">;
+export type Finding = Omit<Check, "run"> & { location?: FindingLocation };

@@ -82,7 +82,7 @@ try {
 if (format === "json") console.log(JSON.stringify(result, null, 2));
 else if (format === "markdown") process.stdout.write(markdown(result));
 else if (format === "sarif")
-  console.log(JSON.stringify(sarif(result), null, 2));
+  console.log(JSON.stringify(sarif(result, process.cwd()), null, 2));
 else {
   console.log(
     `DevStack Doctor — health ${result.score}/100\n${result.checks} checks: ${result.passed} passed, ${result.findings.length} findings, ${result.skipped} skipped, ${result.failed.length} failed\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
@@ -96,7 +96,7 @@ else {
   }
   for (const f of result.findings)
     console.log(
-      `\n${severityLabel(f.severity, shouldColor(process.stdout.isTTY, process.env))} ${f.id}: ${f.description}\n  ${f.remedy}`,
+      `\n${severityLabel(f.severity, shouldColor(process.stdout.isTTY, process.env))} ${f.id}: ${f.description}${f.location ? ` (${f.location.path}:${f.location.line})` : ""}\n  ${f.remedy}`,
     );
 }
 if (result.failed.length) {

@@ -1,3 +1,5 @@
+import { resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { checks, type scan } from "./core.js";
 type Report = ReturnType<typeof scan>;
 const levels = {
@@ -32,12 +34,16 @@ export function markdown(report: Report): string {
         "",
         escape(f.description),
         "",
+        ...(f.location
+          ? [`**Location:** ${escape(f.location.path)}:${f.location.line}`, ""]
+          : []),
         `**Remedy:** ${escape(f.remedy)}`,
         "",
       );
   return lines.join("\n") + "\n";
 }
-export function sarif(report: Report): object {
+export function sarif(report: Report, root: string = process.cwd()): object {
+  const hasLocations = report.findings.some((f) => f.location);
   return {
     version: "2.1.0",
     $schema: "https://json.schemastore.org/sarif-2.1.0.json",
@@ -57,10 +63,35 @@ export function sarif(report: Report): object {
             })),
           },
         },
+        ...(hasLocations
+          ? {
+              originalUriBaseIds: {
+                "%SRCROOT%": { uri: pathToFileURL(resolve(root) + sep).href },
+              },
+            }
+          : {}),
         results: report.findings.map((f) => ({
           ruleId: f.id,
           level: levels[f.severity],
           message: { text: `${f.description} ${f.remedy}` },
+          ...(f.location
+            ? {
+                locations: [
+                  {
+                    physicalLocation: {
+                      artifactLocation: {
+                        uri: f.location.path
+                          .split("/")
+                          .map(encodeURIComponent)
+                          .join("/"),
+                        uriBaseId: "%SRCROOT%",
+                      },
+                      region: { startLine: f.location.line },
+                    },
+                  },
+                ],
+              }
+            : {}),
         })),
         properties: {
           healthScore: report.score,
