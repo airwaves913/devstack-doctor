@@ -1,5 +1,7 @@
 /** Human-readable rationale for each built-in diagnostic, independent of project input. */
 export const rationales: Readonly<Record<string, string>> = {
+  "GHA-003":
+    "The pull_request_target event can have access to privileged context; running untrusted PR code in that context can expose credentials or repository permissions.",
   "GIT-005":
     "Local environment variants can contain secrets even when the base .env file is already ignored; ignore rules do not untrack files already committed.",
   "REACT-001":

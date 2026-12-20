@@ -12,6 +12,13 @@ import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
   [
+    "GHA-003",
+    {
+      ".github/workflows/test.yml":
+        "on: pull_request_target\njobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npm test\n",
+    },
+  ],
+  [
     "GIT-005",
     {
       ".gitignore": "node_modules/\n",

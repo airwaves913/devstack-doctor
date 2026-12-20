@@ -11,6 +11,10 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "GHA-003": {
+    ".github/workflows/test.yml":
+      "on: pull_request\njobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${{ github.event.pull_request.head.sha }}\n      - run: npm test\n",
+  },
   "GIT-005": { ".gitignore": ".env.local\n", ".env.local": "TOKEN=example" },
   "REACT-001": {
     "package.json":
@@ -170,7 +174,10 @@ test("workflow checks skip malformed, alias-containing or too-large workflow inp
       const r = scan(dir, {
         checks: checks.filter((c) => c.id.startsWith("GHA-")),
       });
-      assert.deepEqual(new Set(r.skippedIds), new Set(["GHA-001", "GHA-002"]));
+      assert.deepEqual(
+        new Set(r.skippedIds),
+        new Set(["GHA-001", "GHA-002", "GHA-003"]),
+      );
       assert.equal(r.findings.length, 0);
     }
     writeFileSync(
@@ -622,6 +629,73 @@ test("local environment ignore check respects negation, missing inputs and unsaf
     r = run();
     assert.equal(r.skipped, 1);
     assert.equal(r.findings.length, 0);
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("pull_request_target check requires PR head checkout followed by a run step", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-gha-pr-"));
+  try {
+    const dir = join(p, ".github", "workflows");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "ci.yml");
+    const check = checks.find((c) => c.id === "GHA-003");
+    const workflow = (trigger, ref, after) =>
+      `on: ${trigger}\njobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: ${ref}\n${after}`;
+    const head = "${{ github.event.pull_request.head.sha }}",
+      base = "${{ github.sha }}";
+    const run = (text) => {
+      writeFileSync(file, text);
+      return scan(p, { checks: [check] });
+    };
+    assert.equal(
+      run(workflow("pull_request_target", head, "      - run: npm test\n"))
+        .findings.length,
+      1,
+    );
+    for (const text of [
+      workflow("pull_request", head, "      - run: npm test\n"),
+      workflow("pull_request_target", base, "      - run: npm test\n"),
+      workflow(
+        "pull_request_target",
+        head,
+        "      - name: inspect only\n        uses: actions/upload-artifact@v4\n",
+      ),
+    ])
+      assert.equal(run(text).findings.length, 0);
+    const invalid = run("on: [broken");
+    assert.equal(invalid.skipped, 1);
+    assert.equal(invalid.findings.length, 0);
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("pull request workflow check recognizes event forms and ignores empty commands", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-gha-events-"));
+  try {
+    const dir = join(p, ".github", "workflows");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "ci.yml");
+    const check = checks.find((c) => c.id === "GHA-003");
+    const run = (event, command) => {
+      writeFileSync(
+        file,
+        `${event}\njobs:\n  test:\n    steps:\n      - uses: actions/checkout@v4\n        with:\n          ref: \${{ github.event.pull_request.head.ref }}\n      - run: ${command}\n`,
+      );
+      return scan(p, { checks: [check] });
+    };
+    assert.equal(
+      run("on: [pull_request_target]", "npm test").findings.length,
+      1,
+    );
+    assert.equal(
+      run("on:\n  pull_request_target:\n    types: [opened]", "npm test")
+        .findings.length,
+      1,
+    );
+    assert.equal(run("on: pull_request_target", '""').findings.length, 0);
   } finally {
     rmSync(p, { recursive: true, force: true });
   }

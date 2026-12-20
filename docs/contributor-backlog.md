@@ -155,7 +155,7 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 16. Detect risky write permissions on untrusted pull request workflows
 
 - Labels: `new check`
-- Problem: Pull request workflows can combine write permissions with untrusted code; write-all is already detected separately.
+- Problem: Existing checks cover write-all and a narrow pull_request_target checkout-and-run pattern, but do not analyze detailed permission scopes or other data flows.
 - Expected result: Detect narrowly defined unsafe combinations of pull request triggers, write permissions and untrusted checkouts.
 - Modules: `src/checks/devops, tests`
 - Acceptance criteria: Detect narrowly defined unsafe combinations of pull request triggers, write permissions and untrusted checkouts. Preserve existing behavior outside the change.

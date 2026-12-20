@@ -520,6 +520,48 @@ const definitions: Check[] = [
       );
     },
   ),
+  check(
+    "GHA-003",
+    "A pull_request_target workflow checks out PR head code before running a command",
+    "warning",
+    "Avoid executing untrusted PR code in pull_request_target; use a pull_request workflow with minimal permissions when possible.",
+    (c) => {
+      const files = workflows(c);
+      if (!files) return null;
+      return files.some((file) => {
+        const workflow = object(file),
+          trigger = workflow?.on;
+        const target =
+          trigger === "pull_request_target" ||
+          (Array.isArray(trigger) && trigger.includes("pull_request_target")) ||
+          Object.hasOwn(object(trigger) ?? {}, "pull_request_target");
+        if (!target) return false;
+        return Object.values(object(workflow?.jobs) ?? {}).some((job) => {
+          const steps = object(job)?.steps;
+          if (!Array.isArray(steps)) return false;
+          return steps.some((step, index) => {
+            const item = object(step),
+              uses = item?.uses,
+              ref = object(item?.with)?.ref;
+            const head =
+              typeof ref === "string" &&
+              /\$\{\{\s*github\.event\.pull_request\.head\.(?:sha|ref)\s*\}\}/i.test(
+                ref,
+              );
+            return (
+              typeof uses === "string" &&
+              /^actions\/checkout@/i.test(uses) &&
+              head &&
+              steps.slice(index + 1).some((later) => {
+                const command = object(later)?.run;
+                return typeof command === "string" && command.trim().length > 0;
+              })
+            );
+          });
+        });
+      });
+    },
+  ),
   ...reactChecks,
   ...tomlChecks,
   ...composeChecks,
