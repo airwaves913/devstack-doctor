@@ -3,7 +3,7 @@ import { tomlChecks } from "./deployment/toml.js";
 import { deploymentConfigChecks } from "./deployment/config.js";
 import { composeChecks } from "./deployment/compose.js";
 import { environmentSecurityChecks } from "./security/environment.js";
-import { parse as parseJsonc, type ParseError } from "jsonc-parser";
+import { parseTree, type ParseError } from "jsonc-parser";
 import { parseDocument } from "yaml";
 import ignore from "ignore";
 import type { Check, Context, Severity } from "../core/types.js";
@@ -366,16 +366,17 @@ export const checks: Check[] = [
     (c) => {
       const text = c.read("tsconfig.json");
       if (text === undefined) return null;
+      const source = text.replace(/^\uFEFF/, "");
       const errors: ParseError[] = [];
-      const value: unknown = parseJsonc(text.replace(/^\uFEFF/, ""), errors, {
-        allowTrailingComma: true,
-      });
-      return (
-        errors.length > 0 ||
-        !value ||
-        typeof value !== "object" ||
-        Array.isArray(value)
-      );
+      const node = parseTree(source, errors, { allowTrailingComma: true });
+      if (errors.length || !node || node.type !== "object") {
+        const offset = errors[0]?.offset ?? node?.offset ?? 0;
+        return {
+          path: "tsconfig.json",
+          line: source.slice(0, offset).split(/\r\n|\r|\n/).length,
+        };
+      }
+      return false;
     },
   ),
   check(

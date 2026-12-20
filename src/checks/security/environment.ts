@@ -10,13 +10,13 @@ export const environmentSecurityChecks: Check[] = [
     run: (c) => {
       const text = c.read(".env.example");
       if (text === undefined) return null;
-      return text
-        .split(/\r?\n/)
-        .some((line) =>
-          /^\s*(?:export\s+)?(?:NEXT_PUBLIC_|VITE_|PUBLIC_)SUPABASE_SERVICE_ROLE_KEY\s*=/.test(
-            line,
-          ),
-        );
+      const lines = text.split(/\r\n|\r|\n/);
+      const index = lines.findIndex((line) =>
+        /^[ \t]*(?:export[ \t]+)?(?:NEXT_PUBLIC_|VITE_|PUBLIC_)SUPABASE_SERVICE_ROLE_KEY[ \t]*=/.test(
+          line,
+        ),
+      );
+      return index < 0 ? false : { path: ".env.example", line: index + 1 };
     },
   },
 ];

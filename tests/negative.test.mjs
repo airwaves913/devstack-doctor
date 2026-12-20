@@ -376,3 +376,44 @@ test("documentation check recognizes common README variants", () => {
     rmSync(p, { recursive: true, force: true });
   }
 });
+
+test("TypeScript syntax errors point to their real line without showing input", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-ts-location-"));
+  try {
+    const rule = checks.find((c) => c.id === "TS-002");
+    writeFileSync(
+      join(p, "tsconfig.json"),
+      '{\n  "compilerOptions": {\n    "secret-value": \n  }\n}',
+    );
+    const result = scan(p, { checks: [rule] });
+    const finding = result.findings[0];
+    assert.equal(finding.id, "TS-002");
+    assert.deepEqual(finding.location, { path: "tsconfig.json", line: 4 });
+    assert(!JSON.stringify(result).includes("secret-value"));
+    writeFileSync(join(p, "tsconfig.json"), "// header\n\n[]");
+    assert.deepEqual(scan(p, { checks: [rule] }).findings[0].location, {
+      path: "tsconfig.json",
+      line: 3,
+    });
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+test("public Supabase key finding points to the exact declaration without its value", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-supabase-location-"));
+  try {
+    const rule = checks.find((c) => c.id === "SUPABASE-001");
+    writeFileSync(
+      join(p, ".env.example"),
+      "# example\r\n\r\nVITE_SUPABASE_SERVICE_ROLE_KEY=secret-value\r\n",
+    );
+    const result = scan(p, { checks: [rule] });
+    assert.deepEqual(result.findings[0].location, {
+      path: ".env.example",
+      line: 3,
+    });
+    assert(!JSON.stringify(result).includes("secret-value"));
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});

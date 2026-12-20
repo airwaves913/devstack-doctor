@@ -249,3 +249,27 @@ test("secret findings include real SARIF line locations without values", () =>
     assert(!md.includes(token));
     assert.match(run(p, "scan").stdout, /\.env\.example:3/);
   }));
+
+test("SARIF includes accurate TypeScript and Supabase source lines without input values", () =>
+  fixture((p) => {
+    writeFileSync(
+      join(p, "tsconfig.json"),
+      '{\n "compilerOptions": {\n  "private-value":\n }\n}',
+    );
+    writeFileSync(
+      join(p, ".env.example"),
+      "# example\nVITE_SUPABASE_SERVICE_ROLE_KEY=secret-value\n",
+    );
+    const output = run(p, "scan", "--format", "sarif");
+    assert.equal(output.status, 1);
+    const report = JSON.parse(output.stdout);
+    const find = (id) =>
+      report.runs[0].results.find((f) => f.ruleId === id).locations[0]
+        .physicalLocation;
+    assert.equal(find("TS-002").artifactLocation.uri, "tsconfig.json");
+    assert.equal(find("TS-002").region.startLine, 4);
+    assert.equal(find("SUPABASE-001").artifactLocation.uri, ".env.example");
+    assert.equal(find("SUPABASE-001").region.startLine, 2);
+    assert(!output.stdout.includes("private-value"));
+    assert(!output.stdout.includes("secret-value"));
+  }));
