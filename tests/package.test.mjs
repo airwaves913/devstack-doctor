@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 
 test(
   "packed package installs offline and exposes CLI and typed API",
-  { timeout: 30000 },
+  { timeout: 60000 },
   (t) => {
     const npm = process.env.npm_execpath;
     if (!npm) {
@@ -53,6 +53,15 @@ test(
       );
       assert.equal(cli.status, 0);
       assert.match(cli.stdout, /0\.1\.0/);
+      const scanned = spawnSync(
+        process.execPath,
+        [join(packageRoot, "dist", "cli.js"), "scan", "--json"],
+        { cwd: temp, encoding: "utf8" },
+      );
+      assert.equal(scanned.status, 0, scanned.stderr);
+      const report = JSON.parse(scanned.stdout);
+      assert(report.findings.some((finding) => finding.id === "GIT-001"));
+      assert.equal(report.failed.length, 0);
       const api = spawnSync(
         process.execPath,
         [
@@ -63,6 +72,37 @@ test(
         { cwd: temp, encoding: "utf8" },
       );
       assert.equal(api.status, 0, api.stderr);
+      const source = `import { scan, type Check } from "devstack-doctor/core";
+const check: Check = { id: "CUSTOM-001", description: "Custom", severity: "warning", remedy: "Review", run: () => false };
+const findings: string[] = scan(".", { checks: [check] }).findings.map(f => f.id);
+console.log(findings);\n`;
+      writeFileSync(join(temp, "consumer.mts"), source);
+      const compile = () =>
+        spawnSync(
+          process.execPath,
+          [
+            resolve("node_modules/typescript/bin/tsc"),
+            "--strict",
+            "--noEmit",
+            "--module",
+            "NodeNext",
+            "--moduleResolution",
+            "NodeNext",
+            "--target",
+            "ES2022",
+            "consumer.mts",
+          ],
+          { cwd: temp, encoding: "utf8" },
+        );
+      const types = compile();
+      assert.equal(types.status, 0, types.stdout + types.stderr);
+      writeFileSync(
+        join(temp, "consumer.mts"),
+        source.replace('severity: "warning"', 'severity: "critical"'),
+      );
+      const invalidTypes = compile();
+      assert.equal(invalidTypes.status, 2);
+      assert.match(invalidTypes.stdout, /critical/);
     } finally {
       rmSync(temp, { recursive: true, force: true });
     }

@@ -6,7 +6,7 @@
     "devstack-doctor": "dist/cli.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "node scripts/clean-build.mjs && tsc",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node --test",
     "lint": "eslint src tests scripts examples",
