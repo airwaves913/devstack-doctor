@@ -152,15 +152,15 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 - Difficulty: medium
 - Tests: Synthetic secrets only; test JSON, Markdown, SARIF and stderr.
 
-## 16. Check GitHub Actions token permissions
+## 16. Detect risky write permissions on untrusted pull request workflows
 
 - Labels: `new check`
-- Problem: Workflows may unintentionally receive broad permissions.
-- Expected result: Add conservative checks for explicit write-all permissions.
+- Problem: Pull request workflows can combine write permissions with untrusted code; write-all is already detected separately.
+- Expected result: Detect narrowly defined unsafe combinations of pull request triggers, write permissions and untrusted checkouts.
 - Modules: `src/checks/devops, tests`
-- Acceptance criteria: Add conservative checks for explicit write-all permissions. Preserve existing behavior outside the change.
+- Acceptance criteria: Detect narrowly defined unsafe combinations of pull request triggers, write permissions and untrusted checkouts. Preserve existing behavior outside the change.
 - Difficulty: medium
-- Tests: Fixtures for write-all, read-all, absent and scoped permissions.
+- Tests: Fixtures for trusted and untrusted events, explicit scoped permissions, reusable workflows and safe checkouts.
 
 ## 17. Check Docker Compose host networking
 
