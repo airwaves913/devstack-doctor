@@ -134,7 +134,23 @@ export const checks: Check[] = [
     "package.json is invalid JSON or not an object",
     "error",
     "Correct package.json.",
-    (c) => (c.read("package.json") === undefined ? null : !c.pkg),
+    (c) => {
+      const text = c.read("package.json");
+      if (text === undefined) return null;
+      if (c.pkg) return false;
+      const source = text.replace(/^\uFEFF/, "");
+      const errors: ParseError[] = [];
+      const node = parseTree(source, errors, {
+        disallowComments: true,
+        allowTrailingComma: false,
+      });
+      if (!errors.length && node?.type === "object") return true;
+      const offset = errors[0]?.offset ?? node?.offset ?? 0;
+      return {
+        path: "package.json",
+        line: source.slice(0, offset).split(/\r\n|\r|\n/).length,
+      };
+    },
   ),
   check(
     "NODE-002",

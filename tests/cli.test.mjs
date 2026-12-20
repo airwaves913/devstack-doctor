@@ -76,6 +76,15 @@ test("report formats preserve findings and map severity", () =>
         (x) => x.ruleId === "NODE-001" && x.level === "error",
       ),
     );
+    const packageError = s.runs[0].results.find((x) => x.ruleId === "NODE-001");
+    assert.equal(
+      packageError.locations[0].physicalLocation.artifactLocation.uri,
+      "package.json",
+    );
+    assert.equal(
+      packageError.locations[0].physicalLocation.region.startLine,
+      1,
+    );
     r = run(p, "scan", "--format", "markdown");
     assert.equal(r.status, 1);
     assert.match(r.stdout, /# DevStack Doctor report/);

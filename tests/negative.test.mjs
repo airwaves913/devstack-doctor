@@ -458,3 +458,61 @@ test("Compose findings locate the exact YAML value without exposing service data
     rmSync(p, { recursive: true, force: true });
   }
 });
+
+test("deployment JSON errors have accurate source positions without leaking data", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-deployment-location-"));
+  try {
+    const rules = checks.filter((c) => ["VERCEL-001", "CF-001"].includes(c.id));
+    writeFileSync(join(p, "vercel.json"), '{\n "secret-value":\n }');
+    writeFileSync(
+      join(p, "wrangler.jsonc"),
+      '{\n // comment\n "private-value":\n }',
+    );
+    let r = scan(p, { checks: rules });
+    assert.deepEqual(r.findings.find((f) => f.id === "VERCEL-001").location, {
+      path: "vercel.json",
+      line: 3,
+    });
+    assert.deepEqual(r.findings.find((f) => f.id === "CF-001").location, {
+      path: "wrangler.jsonc",
+      line: 4,
+    });
+    assert(!JSON.stringify(r).includes("secret-value"));
+    assert(!JSON.stringify(r).includes("private-value"));
+    writeFileSync(join(p, "vercel.json"), "\n []");
+    writeFileSync(join(p, "wrangler.jsonc"), "// header\n []");
+    r = scan(p, { checks: rules });
+    assert.deepEqual(r.findings.find((f) => f.id === "VERCEL-001").location, {
+      path: "vercel.json",
+      line: 2,
+    });
+    assert.deepEqual(r.findings.find((f) => f.id === "CF-001").location, {
+      path: "wrangler.jsonc",
+      line: 2,
+    });
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("package JSON accepts a UTF-8 BOM and reports malformed input on the right line", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-package-json-"));
+  try {
+    const rule = checks.find((c) => c.id === "NODE-001");
+    writeFileSync(join(p, "package.json"), '\uFEFF{"name":"example"}');
+    assert.equal(scan(p, { checks: [rule] }).passed, 1);
+    writeFileSync(join(p, "package.json"), '{\n "private-value":\n }');
+    let r = scan(p, { checks: [rule] });
+    assert.deepEqual(r.findings[0].location, { path: "package.json", line: 3 });
+    assert(!JSON.stringify(r).includes("private-value"));
+    writeFileSync(
+      join(p, "package.json"),
+      '{\n // invalid in package JSON\n "name": "example"\n}',
+    );
+    r = scan(p, { checks: [rule] });
+    assert.equal(r.findings[0].id, "NODE-001");
+    assert.equal(r.findings[0].location.line, 2);
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});

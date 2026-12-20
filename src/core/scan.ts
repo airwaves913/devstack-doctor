@@ -164,7 +164,9 @@ export function scan(root: string, options: ScanOptions = {}) {
   const selected = available.filter((c) => !excludedIds.includes(c.id));
   let pkg: Record<string, unknown> | undefined;
   try {
-    const v: unknown = JSON.parse(read("package.json") ?? "");
+    const v: unknown = JSON.parse(
+      (read("package.json") ?? "").replace(/^\uFEFF/, ""),
+    );
     if (v && typeof v === "object" && !Array.isArray(v))
       pkg = v as Record<string, unknown>;
   } catch {
