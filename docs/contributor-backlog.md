@@ -255,10 +255,10 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 26. Add reproducible release verification
 
 - Labels: `developer experience`
-- Problem: The initial-publish workflow has a no-publish rehearsal and reviewable artifact stage, but has not been exercised on GitHub and environment protection and npm trusted publishing require external setup.
-- Expected result: Verify the no-publish workflow rehearsal and document the separate authorization and configuration steps.
+- Problem: The no-publish rehearsal passed on GitHub, but the publishing job remains untested and environment protection and npm trusted publishing require external setup.
+- Expected result: Review and document a safe way to verify publishing controls in an isolated test repository and registry without publishing the production package.
 - Modules: `.github/workflows, docs`
-- Acceptance criteria: Rehearsal validates the exact packed artifact without publishing; document evidence and remaining protected-environment and npm trust prerequisites.
+- Acceptance criteria: A test setup validates artifact identity, approval and provenance without publishing the production package; document limitations and the production prerequisites.
 - Difficulty: hard
 - Tests: Dry-run release on a test repository without publishing.
 

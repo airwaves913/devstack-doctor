@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record a successful no-publication GitHub release rehearsal and the resulting artifact checksum.
+
 - Prepare and verify one release tarball before the protected publishing job, with a no-publication rehearsal mode.
 
 - Use singular and plural finding counts in human-readable reports and test severity ordering without color.
