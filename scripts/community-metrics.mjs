@@ -5,6 +5,7 @@ export function calculateMetrics(
   issues,
   pulls,
   releases,
+  commitContributors,
   now = new Date(),
 ) {
   const cutoff = new Date(now);
@@ -38,6 +39,11 @@ export function calculateMetrics(
     openIssues: realIssues.filter((i) => i.state === "open").length,
     closedIssues: realIssues.filter((i) => i.state === "closed").length,
     mergedPullRequests: merged.length,
+    externalContributors: new Set(
+      commitContributors
+        .filter(external)
+        .map((user) => user.login.toLowerCase()),
+    ).size,
     externalMergedContributors: contributors.size,
     externalMergedContributorsLast12Months: recent.size,
     releases: releases.filter((r) => !r.draft).length,
@@ -89,7 +95,8 @@ export async function collectMetrics(
   const issues = await all(`${prefix}/issues?state=all`);
   const pulls = await all(`${prefix}/pulls?state=closed`);
   const releases = await all(`${prefix}/releases`);
-  return calculateMetrics(repo, issues, pulls, releases);
+  const contributors = await all(`${prefix}/contributors`);
+  return calculateMetrics(repo, issues, pulls, releases, contributors);
 }
 
 if (

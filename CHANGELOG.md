@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Count attributed external commit contributors separately from merged pull-request authors in optional community metrics.
+
 - Summarize completed checks and finding counts by severity separately from skips and failed checks.
 
 - Report bounded, non-sensitive skip hints across JSON, Markdown, SARIF and verbose text output.

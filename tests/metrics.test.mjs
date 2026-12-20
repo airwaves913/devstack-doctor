@@ -28,11 +28,20 @@ test("metrics count real issues and distinct external merged PR authors", () => 
     issues,
     pulls,
     [{ draft: false }, { draft: true }],
+    [
+      { login: "Alice", type: "User" },
+      { login: "ALICE", type: "User" },
+      { login: "Carol", type: "User" },
+      { login: "OWNER", type: "User" },
+      { login: "ci[bot]", type: "Bot" },
+      { login: "other[bot]", type: "User" },
+    ],
     new Date("2026-12-20T00:00:00Z"),
   );
   assert.equal(r.openIssues, 1);
   assert.equal(r.closedIssues, 1);
   assert.equal(r.mergedPullRequests, 5);
+  assert.equal(r.externalContributors, 2);
   assert.equal(r.externalMergedContributors, 2);
   assert.equal(r.externalMergedContributorsLast12Months, 1);
   assert.equal(r.releases, 1);
@@ -68,6 +77,17 @@ test("metrics collector paginates issues and reports API failures without return
           { merged_at: "2026-01-01", user: { login: "alice", type: "User" } },
         ];
       else if (u.pathname.endsWith("/releases")) data = [{ draft: false }];
+      else if (u.pathname.endsWith("/contributors"))
+        data =
+          u.searchParams.get("page") === "1"
+            ? Array.from({ length: 100 }, () => ({
+                login: "alice",
+                type: "User",
+              }))
+            : [
+                { login: "bob", type: "User" },
+                { login: "owner", type: "User" },
+              ];
       else throw Error("unexpected path");
       return { ok: true, status: 200, json: async () => data };
     };
@@ -75,8 +95,14 @@ test("metrics collector paginates issues and reports API failures without return
     assert.equal(r.openIssues, 100);
     assert.equal(r.closedIssues, 1);
     assert.equal(r.externalMergedContributors, 1);
+    assert.equal(r.externalContributors, 2);
     assert.equal(r.releases, 1);
     assert(requests.some((r) => r.url.includes("page=2")));
+    assert(
+      requests.some(
+        (r) => r.url.includes("/contributors?") && r.url.includes("page=2"),
+      ),
+    );
     assert(requests.every((r) => r.authorization === "Bearer synthetic-token"));
     globalThis.fetch = async () => ({
       ok: false,
