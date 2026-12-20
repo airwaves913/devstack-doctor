@@ -34,6 +34,7 @@ export function markdown(report: Report): string {
         "",
         escape(f.description),
         "",
+        ...(f.rationale ? [`**Why:** ${escape(f.rationale)}`, ""] : []),
         ...(f.location
           ? [`**Location:** ${escape(f.location.path)}:${f.location.line}`, ""]
           : []),
@@ -57,7 +58,7 @@ export function sarif(report: Report, root: string = process.cwd()): object {
             rules: checks.map((c) => ({
               id: c.id,
               shortDescription: { text: c.description },
-              fullDescription: { text: c.description },
+              fullDescription: { text: c.rationale ?? c.description },
               help: { text: c.remedy },
               defaultConfiguration: { level: levels[c.severity] },
             })),

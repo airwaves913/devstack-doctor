@@ -7,7 +7,7 @@ import { severityLabel, shouldColor } from "./utils/color.js";
 const args = process.argv.slice(2);
 const command = args[0]?.startsWith("-") ? "scan" : (args.shift() ?? "scan");
 const usage =
-  "devstack-doctor [scan] [--json | --format json|markdown|sarif] [--strict] [--verbose] [--framework nextjs]\ndevstack-doctor fix [--dry-run]\ndevstack-doctor init\ndevstack-doctor list-checks\ndevstack-doctor --version";
+  "devstack-doctor [scan] [--json | --format json|markdown|sarif] [--strict] [--verbose] [--framework nextjs]\ndevstack-doctor fix [--dry-run]\ndevstack-doctor init\ndevstack-doctor list-checks [--verbose]\ndevstack-doctor --version";
 if ((args.length === 1 && args[0] === "--help") || command === "help") {
   console.log(usage);
   process.exit(0);
@@ -16,9 +16,15 @@ if (command === "scan" && args.length === 1 && args[0] === "--version") {
   console.log("0.1.0");
   process.exit(0);
 }
-if (command === "list-checks" && args.length === 0) {
-  for (const c of checks)
+if (
+  command === "list-checks" &&
+  (args.length === 0 || (args.length === 1 && args[0] === "--verbose"))
+) {
+  for (const c of checks) {
     console.log(`${c.id} [${c.severity}] ${c.description}`);
+    if (args.includes("--verbose"))
+      console.log(`  Why: ${c.rationale}\n  Remedy: ${c.remedy}`);
+  }
   process.exit(0);
 }
 if (
@@ -96,7 +102,7 @@ else {
   }
   for (const f of result.findings)
     console.log(
-      `\n${severityLabel(f.severity, shouldColor(process.stdout.isTTY, process.env))} ${f.id}: ${f.description}${f.location ? ` (${f.location.path}:${f.location.line})` : ""}\n  ${f.remedy}`,
+      `\n${severityLabel(f.severity, shouldColor(process.stdout.isTTY, process.env))} ${f.id}: ${f.description}${f.location ? ` (${f.location.path}:${f.location.line})` : ""}\n${f.rationale ? `  Why: ${f.rationale}\n` : ""}  ${f.remedy}`,
     );
 }
 if (result.failed.length) {

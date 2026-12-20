@@ -1,3 +1,4 @@
+import { rationales } from "./rationales.js";
 import { finalStageUser } from "./deployment/dockerfile.js";
 import { tomlChecks } from "./deployment/toml.js";
 import { deploymentConfigChecks } from "./deployment/config.js";
@@ -79,7 +80,7 @@ const object = (v: unknown): Record<string, unknown> | undefined =>
   v !== null && typeof v === "object" && !Array.isArray(v)
     ? (v as Record<string, unknown>)
     : undefined;
-export const checks: Check[] = [
+const definitions: Check[] = [
   check(
     "DOC-001",
     "README is missing",
@@ -495,3 +496,10 @@ export const checks: Check[] = [
   ...deploymentConfigChecks,
   ...environmentSecurityChecks,
 ];
+
+export const checks: Check[] = definitions.map((check) => {
+  const rationale = rationales[check.id];
+  if (!rationale)
+    throw new Error(`Missing rationale for built-in check ${check.id}`);
+  return { ...check, rationale };
+});

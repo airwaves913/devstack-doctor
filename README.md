@@ -24,6 +24,7 @@ DevStack Doctor — health 95/100
 Technologies: none detected
 
 WARNING GIT-001: .gitignore is missing
+  Why: Without ignore rules, generated files and local configuration can be added to version control accidentally.
   Add a .gitignore.
 ```
 
@@ -43,6 +44,7 @@ Counts vary with the project. Checks are heuristic and can miss problems or prod
 | `fix --dry-run`                             | Preview the currently supported fix.                                                                                       |
 | `fix`                                       | Explicitly apply that fix.                                                                                                 |
 | `init`                                      | Create a configuration file without overwriting an existing one.                                                           |
+| `list-checks --verbose`                     | List checks with their reasons and suggested remedies.                                                                     |
 | `list-checks`, `--help`, `--version`        | List rules or show CLI information.                                                                                        |
 
 Exit code 0 means no error findings; 1 means an error finding or, with `--strict`, a warning; 2 means invalid input or a check execution failure. Redirect standard output to a file to save a report. Text output uses color only in interactive terminals; set `NO_COLOR` to disable it. A `failed` check was not successfully evaluated; do not treat it as a pass.
@@ -107,7 +109,8 @@ A JSON excerpt for the missing `.gitignore` example above is:
       "id": "GIT-001",
       "description": ".gitignore is missing",
       "severity": "warning",
-      "remedy": "Add a .gitignore."
+      "remedy": "Add a .gitignore.",
+      "rationale": "Without ignore rules, generated files and local configuration can be added to version control accidentally."
     }
   ]
 }

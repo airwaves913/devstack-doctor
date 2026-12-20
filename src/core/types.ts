@@ -20,6 +20,7 @@ export interface Check {
   description: string;
   severity: Severity;
   remedy: string;
+  rationale?: string;
   run(context: Context): boolean | null | FindingLocation;
 }
 export type Finding = Omit<Check, "run"> & { location?: FindingLocation };

@@ -218,6 +218,7 @@ export function scan(root: string, options: ScanOptions = {}) {
           description: c.description,
           severity: c.severity,
           remedy: c.remedy,
+          ...(c.rationale ? { rationale: c.rationale } : {}),
           ...(location ? { location } : {}),
         });
       } else if (result === false) passedIds.push(c.id);

@@ -299,3 +299,22 @@ test("SARIF Compose locations point to service configuration lines", () =>
     assert.equal(pos("POSTGRES-001").region.startLine, 6);
     assert(!output.stdout.includes("secret-value"));
   }));
+
+test("verbose check list and reports include built-in rationales", () =>
+  fixture((p) => {
+    const listed = run(p, "list-checks", "--verbose");
+    assert.equal(listed.status, 0);
+    assert.match(listed.stdout, /GIT-001 \[warning\]/);
+    assert.match(listed.stdout, /Why: Without ignore rules/);
+    assert.match(listed.stdout, /Remedy: Add a \.gitignore/);
+    const json = JSON.parse(run(p, "scan", "--json").stdout);
+    const finding = json.findings.find((f) => f.id === "GIT-001");
+    assert.match(finding.rationale, /Without ignore rules/);
+    const markdownText = run(p, "scan", "--format", "markdown").stdout;
+    assert.match(markdownText, /\*\*Why:\*\* Without ignore rules/);
+    const report = JSON.parse(run(p, "scan", "--format", "sarif").stdout);
+    const rule = report.runs[0].tool.driver.rules.find(
+      (r) => r.id === "GIT-001",
+    );
+    assert.equal(rule.fullDescription.text, finding.rationale);
+  }));
