@@ -273,3 +273,20 @@ test("SARIF includes accurate TypeScript and Supabase source lines without input
     assert(!output.stdout.includes("private-value"));
     assert(!output.stdout.includes("secret-value"));
   }));
+
+test("SARIF Compose locations point to service configuration lines", () =>
+  fixture((p) => {
+    writeFileSync(
+      join(p, "compose.yaml"),
+      "services:\n  db:\n    image: postgres:16\n    privileged: true\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n      PASSWORD: secret-value\n",
+    );
+    const output = run(p, "scan", "--format", "sarif");
+    const report = JSON.parse(output.stdout);
+    const pos = (id) =>
+      report.runs[0].results.find((f) => f.ruleId === id).locations[0]
+        .physicalLocation;
+    assert.equal(pos("DOCKER-006").artifactLocation.uri, "compose.yaml");
+    assert.equal(pos("DOCKER-006").region.startLine, 4);
+    assert.equal(pos("POSTGRES-001").region.startLine, 6);
+    assert(!output.stdout.includes("secret-value"));
+  }));

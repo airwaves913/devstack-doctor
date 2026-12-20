@@ -417,3 +417,44 @@ test("public Supabase key finding points to the exact declaration without its va
     rmSync(p, { recursive: true, force: true });
   }
 });
+
+test("Compose findings locate the exact YAML value without exposing service data", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-compose-location-"));
+  try {
+    const rules = checks.filter((c) =>
+      ["COMPOSE-001", "DOCKER-006", "POSTGRES-001"].includes(c.id),
+    );
+    writeFileSync(
+      join(p, "compose.yml"),
+      "services:\n  private-service-name:\n    image: postgres:16\n    privileged: true\n    environment:\n      POSTGRES_HOST_AUTH_METHOD: trust\n      PASSWORD: secret-value\n",
+    );
+    let result = scan(p, { checks: rules });
+    assert.deepEqual(
+      result.findings.find((f) => f.id === "DOCKER-006").location,
+      { path: "compose.yml", line: 4 },
+    );
+    assert.deepEqual(
+      result.findings.find((f) => f.id === "POSTGRES-001").location,
+      { path: "compose.yml", line: 6 },
+    );
+    assert(!JSON.stringify(result).includes("secret-value"));
+    assert(!JSON.stringify(result).includes("private-service-name"));
+    writeFileSync(
+      join(p, "compose.yml"),
+      "services:\n  db:\n    image: postgres:16\n    environment:\n      - POSTGRES_HOST_AUTH_METHOD=trust\n",
+    );
+    result = scan(p, { checks: rules });
+    assert.deepEqual(
+      result.findings.find((f) => f.id === "POSTGRES-001").location,
+      { path: "compose.yml", line: 5 },
+    );
+    writeFileSync(join(p, "compose.yml"), "services:\n  db: [\n");
+    result = scan(p, { checks: rules });
+    const syntax = result.findings.find((f) => f.id === "COMPOSE-001");
+    assert.equal(syntax.location.path, "compose.yml");
+    assert(syntax.location.line >= 2 && syntax.location.line <= 3);
+    assert.equal(result.failed.length, 0);
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});

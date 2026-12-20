@@ -55,7 +55,7 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 6. Extend source locations to more checks
 
 - Labels: `help wanted`
-- Problem: SARIF has locations for selected secret, Supabase, TypeScript and Docker checks, but most other findings have no source location.
+- Problem: SARIF has locations for selected secret, Supabase, TypeScript, Docker and Compose checks, but most other findings have no source location.
 - Expected result: Add precise locations to additional checks when a real source line can be established.
 - Modules: `src/core/types.ts, src/checks, src/reporters.ts`
 - Acceptance criteria: Report only verified file and line locations, preserve location-free results where no source exists, and avoid exposing values.
