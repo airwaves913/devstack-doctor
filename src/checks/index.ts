@@ -1,3 +1,4 @@
+import ignore from "ignore";
 import type { Check, Context, Severity } from "../core/types.js";
 const check = (
   id: string,
@@ -48,9 +49,7 @@ export const checks: Check[] = [
     (c) => {
       if (!c.has("package.json")) return null;
       const s = c.read(".gitignore");
-      return s === undefined
-        ? null
-        : !/(^|\n)\s*\/?node_modules\/?\s*$/m.test(s);
+      return s === undefined ? null : !ignore().add(s).ignores("node_modules/");
     },
   ),
   check(
@@ -61,7 +60,7 @@ export const checks: Check[] = [
     (c) => {
       if (!c.has(".env")) return null;
       const s = c.read(".gitignore");
-      return s === undefined ? null : !/(^|\n)\s*\/?\.env\*?\s*$/m.test(s);
+      return s === undefined ? null : !ignore().add(s).ignores(".env");
     },
   ),
   check(

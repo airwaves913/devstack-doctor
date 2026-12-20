@@ -35,5 +35,8 @@
   ],
   "exports": {
     "./core": "./dist/core.js"
+  },
+  "dependencies": {
+    "ignore": "^7.0.18"
   }
 }

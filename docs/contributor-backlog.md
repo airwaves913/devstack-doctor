@@ -65,7 +65,7 @@ These are proposed, unimplemented tasks. Three security and precision tasks are 
 ## 7. Add Git-aware ignore evaluation
 
 - Labels: `help wanted`
-- Problem: Regex approximations miss negation and inheritance.
+- Problem: The root ignore evaluator does not incorporate Git global excludes, .git/info/exclude, or nested files.
 - Expected result: Respect documented Git ignore semantics without running project scripts.
 - Modules: `src/checks/index.ts`
 - Acceptance criteria: Respect documented Git ignore semantics without running project scripts. Preserve existing behavior outside the change.

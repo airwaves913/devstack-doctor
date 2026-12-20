@@ -87,3 +87,29 @@ test("content checks skip missing files rather than passing or reporting", () =>
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("Git ignore checks honor wildcard and negation patterns in root .gitignore", () => {
+  const dir = mkdtempSync(join(tmpdir(), "doctor-ignore-"));
+  try {
+    writeFileSync(join(dir, "package.json"), "{}");
+    writeFileSync(join(dir, ".env"), "TOKEN=example");
+    const detect = () => new Set(scan(dir).findings.map((f) => f.id));
+    writeFileSync(join(dir, ".gitignore"), "node_*\n.env*\n");
+    let ids = detect();
+    assert(!ids.has("GIT-002"));
+    assert(!ids.has("GIT-003"));
+    writeFileSync(
+      join(dir, ".gitignore"),
+      "node_modules/\n!node_modules/\n.env*\n!.env\n",
+    );
+    ids = detect();
+    assert(ids.has("GIT-002"));
+    assert(ids.has("GIT-003"));
+    writeFileSync(join(dir, ".gitignore"), "# node_modules\n# .env\n");
+    ids = detect();
+    assert(ids.has("GIT-002"));
+    assert(ids.has("GIT-003"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

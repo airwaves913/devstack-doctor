@@ -58,7 +58,7 @@ The health score starts at 100 and subtracts 15 per error, 5 per warning and 1 p
 
 The 32 current checks cover selected README, Git, npm, Docker, Python, TypeScript, Vite, Next.js and environment-file conventions. Three checks recognize selected credential patterns in `.env.example`; this is not comprehensive secret scanning. Technology detection also identifies selected configuration signals for React, Tailwind, Supabase, Vercel, Cloudflare and GitHub Actions; detection does not imply dedicated checks exist for each.
 
-Files are read through a bounded interface that rejects traversal and checks path components for symlinks. There are filesystem time-of-check/time-of-use races, particularly where `O_NOFOLLOW` is unavailable or a parent directory changes concurrently. Do not scan projects while an untrusted process can alter them. Missing-file checks can report inaccessible or symlinked paths as missing. Git ignore handling is approximate, not a full Git pattern parser. Rules may produce false positives. A high score is not evidence that a project is secure.
+Files are read through a bounded interface that rejects traversal and checks path components for symlinks. There are filesystem time-of-check/time-of-use races, particularly where `O_NOFOLLOW` is unavailable or a parent directory changes concurrently. Do not scan projects while an untrusted process can alter them. Missing-file checks can report inaccessible or symlinked paths as missing. Ignore checks evaluate the root `.gitignore` with Git-style patterns; they do not include global excludes, `.git/info/exclude`, or nested ignore files. Rules may produce false positives. A high score is not evidence that a project is secure.
 
 ## Integration and contribution
 
