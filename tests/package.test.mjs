@@ -36,6 +36,8 @@ test(
         temp,
         "install",
         "--offline",
+        "--cache",
+        join(temp, "empty-cache"),
         "--ignore-scripts",
         "--no-audit",
         "--no-fund",
