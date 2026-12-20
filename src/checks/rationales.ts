@@ -1,5 +1,7 @@
 /** Human-readable rationale for each built-in diagnostic, independent of project input. */
 export const rationales: Readonly<Record<string, string>> = {
+  "REACT-001":
+    "React DOM generally expects a compatible React major version; mismatched direct dependencies can cause installation or runtime problems.",
   "DOC-001":
     "A README gives contributors a discoverable starting point for setup and usage.",
   "GIT-001":

@@ -1,3 +1,4 @@
+import { reactChecks } from "./frameworks/react.js";
 import { rationales } from "./rationales.js";
 import { finalStageUser } from "./deployment/dockerfile.js";
 import { tomlChecks } from "./deployment/toml.js";
@@ -491,6 +492,7 @@ const definitions: Check[] = [
       );
     },
   ),
+  ...reactChecks,
   ...tomlChecks,
   ...composeChecks,
   ...deploymentConfigChecks,

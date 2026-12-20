@@ -5,6 +5,10 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const safe = {
+  "REACT-001": {
+    "package.json":
+      '{"dependencies":{"react":"^18.2.0","react-dom":"~18.3.0"}}',
+  },
   "PY-002": { "pyproject.toml": '[project]\nname = "demo"' },
   "CF-002": { "wrangler.toml": 'name = "worker"' },
   "SUPABASE-002": { "supabase/config.toml": "[api]\nport = 54321" },
@@ -512,6 +516,48 @@ test("package JSON accepts a UTF-8 BOM and reports malformed input on the right 
     r = scan(p, { checks: [rule] });
     assert.equal(r.findings[0].id, "NODE-001");
     assert.equal(r.findings[0].location.line, 2);
+  } finally {
+    rmSync(p, { recursive: true, force: true });
+  }
+});
+
+test("React version check only compares simple direct dependency ranges", () => {
+  const p = mkdtempSync(join(tmpdir(), "doctor-react-"));
+  try {
+    const check = checks.find((c) => c.id === "REACT-001");
+    const run = (react, dom) => {
+      writeFileSync(
+        join(p, "package.json"),
+        JSON.stringify({ dependencies: { react, "react-dom": dom } }, null, 2),
+      );
+      return scan(p, { checks: [check] });
+    };
+    let result = run("^18.2.0", "~19.0.0");
+    assert.equal(result.findings[0].id, "REACT-001");
+    assert.deepEqual(result.findings[0].location, {
+      path: "package.json",
+      line: 4,
+    });
+    assert(!JSON.stringify(result).includes("19.0.0"));
+    result = run("18.2.0", "^18.3.0");
+    assert.equal(result.passed, 1);
+    for (const [a, b] of [
+      [">=18.0.0", "^19.0.0"],
+      ["workspace:*", "^19.0.0"],
+      ["^0.14.0", "^19.0.0"],
+      ["^18.2.0", "^19.0.0-beta.1"],
+    ]) {
+      result = run(a, b);
+      assert.equal(result.skipped, 1);
+      assert.equal(result.findings.length, 0);
+    }
+    writeFileSync(
+      join(p, "package.json"),
+      JSON.stringify({
+        devDependencies: { react: "^18.0.0", "react-dom": "^19.0.0" },
+      }),
+    );
+    assert.equal(scan(p, { checks: [check] }).skipped, 1);
   } finally {
     rmSync(p, { recursive: true, force: true });
   }

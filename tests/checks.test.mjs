@@ -11,6 +11,13 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { scan, checks } from "../dist/core.js";
 const cases = [
+  [
+    "REACT-001",
+    {
+      "package.json":
+        '{"dependencies":{"react":"^18.2.0","react-dom":"^19.0.0"}}',
+    },
+  ],
   ["PY-002", { "pyproject.toml": '[project\nname = "demo"' }],
   ["CF-002", { "wrangler.toml": "name = [" }],
   ["SUPABASE-002", { "supabase/config.toml": "[api\nport = 123" }],
