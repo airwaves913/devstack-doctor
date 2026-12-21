@@ -21,6 +21,7 @@ jobs:
           first=$(printf '%s\n' "$mapfile_commands" | sed -n '1p')
           second=$(printf '%s\n' "$mapfile_commands" | sed -n '2p')
           test -n "$first" && test -n "$second"
+          cd "$RUNNER_TEMP"
           output=$(bash -c "$first")
           printf '%s\n' "$output"
           printf '%s\n' "$output" | grep -q 'WARNING GIT-001'
