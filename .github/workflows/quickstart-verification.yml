@@ -1,0 +1,30 @@
+name: Quickstart verification
+on: [push]
+permissions:
+  contents: read
+jobs:
+  quickstart:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Run README examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile_commands=$(sed -n '/^echo .*devstack-doctor scan --snapshot/p' README.md)
+          first=$(printf '%s\n' "$mapfile_commands" | sed -n '1p')
+          second=$(printf '%s\n' "$mapfile_commands" | sed -n '2p')
+          test -n "$first" && test -n "$second"
+          output=$(bash -c "$first")
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -q 'WARNING GIT-001'
+          output=$(bash -c "$second")
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -q '0 findings'
+          if printf '%s\n' "$output" | grep -q 'WARNING GIT-001'; then exit 1; fi
