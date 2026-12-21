@@ -1,34 +1,18 @@
-import {
-  closeSync,
-  constants,
-  fstatSync,
-  lstatSync,
-  openSync,
-  opendirSync,
-  readSync,
-} from "node:fs";
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { checks } from "../checks/index.js";
 import { detectTechnologies } from "./technology.js";
+import { prepareSnapshot, validSnapshotPath } from "./snapshot.js";
 import type { Check, Finding, PathStatus, SkipReason } from "./types.js";
 
-const MAX_FILE_BYTES = 1024 * 1024;
 export interface ScanOptions {
   checks?: readonly Check[];
   framework?: "nextjs";
 }
-export function scan(root: string, options: ScanOptions = {}) {
-  const base = resolve(root);
-  try {
-    if (!lstatSync(base).isDirectory()) throw new Error();
-  } catch {
-    throw new Error("Project directory is unavailable or is not a directory.");
-  }
+
+export function scan(input: unknown, options: ScanOptions = {}) {
+  const snapshot = prepareSnapshot(input);
   const available = options.checks ?? checks;
   if (new Set(available.map((c) => c.id)).size !== available.length)
     throw new Error("Check IDs must be unique.");
-  type CachedRead = { value: string } | { issue: SkipReason };
-  const cache = new Map<string, CachedRead>();
   const priorities: SkipReason[] = [
     "limit_exceeded",
     "unavailable_input",
@@ -41,147 +25,60 @@ export function scan(root: string, options: ScanOptions = {}) {
   const noteSkip = (reason: SkipReason) => {
     if (priorities.includes(reason)) observations?.add(reason);
   };
-  const noteStatus = (state: PathStatus) => {
-    if (state === "missing") noteSkip("missing_input");
-    else if (state === "unavailable") noteSkip("unavailable_input");
-  };
-  const inspect = (
-    p: string,
-    kind?: "file" | "directory",
-  ): { status: PathStatus; path?: string } => {
-    if (isAbsolute(p)) return { status: "unavailable" };
-    const full = resolve(base, p),
-      rel = relative(base, full);
-    if (!rel || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel))
-      return { status: "unavailable" };
-    let current = base;
-    try {
-      const parts = rel.split(sep);
-      for (const [index, part] of parts.entries()) {
-        current = join(current, part);
-        const st = lstatSync(current);
-        if (
-          st.isSymbolicLink() ||
-          (index < parts.length - 1 && !st.isDirectory())
-        )
-          return { status: "unavailable" };
-      }
-      if (kind) {
-        const st = lstatSync(full);
-        if (
-          (kind === "file" && !st.isFile()) ||
-          (kind === "directory" && !st.isDirectory())
-        )
-          return { status: "unavailable" };
-      }
-      return { status: "present", path: full };
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      return {
-        status: code === "ENOENT" ? "missing" : "unavailable",
-      };
+  const lookup = (path: string) => {
+    if (!validSnapshotPath(path)) return { kind: "unavailable" } as const;
+    const parts = path.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      const parent = snapshot.get(parts.slice(0, i).join("/"));
+      if (parent && parent.kind !== "directory")
+        return { kind: "unavailable" } as const;
     }
+    return snapshot.get(path);
   };
-  const status = (p: string, kind?: "file" | "directory") => {
-    const state = inspect(p, kind).status;
-    noteStatus(state);
-    return state;
+  const status = (p: string, kind?: "file" | "directory"): PathStatus => {
+    const entry = lookup(p);
+    if (!entry) {
+      noteSkip("missing_input");
+      return "missing";
+    }
+    if (
+      entry.kind === "unavailable" ||
+      (kind && kind !== (entry.kind === "oversized" ? "file" : entry.kind))
+    ) {
+      noteSkip("unavailable_input");
+      return "unavailable";
+    }
+    return "present";
   };
   const has = (p: string) => status(p) === "present";
   const read = (p: string): string | undefined => {
-    const prior = cache.get(p);
-    if (prior) {
-      if ("issue" in prior) {
-        noteSkip(prior.issue);
-        return;
-      }
-      return prior.value;
-    }
-    let entry: CachedRead, fd: number | undefined;
-    try {
-      const inspected = inspect(p, "file");
-      if (inspected.status !== "present" || !inspected.path) {
-        entry = {
-          issue:
-            inspected.status === "missing"
-              ? "missing_input"
-              : "unavailable_input",
-        };
-      } else {
-        // O_NONBLOCK prevents a swapped FIFO from hanging before fstat on POSIX.
-        fd = openSync(
-          inspected.path,
-          constants.O_RDONLY |
-            (constants.O_NOFOLLOW || 0) |
-            (constants.O_NONBLOCK || 0),
-        );
-        const stat = fstatSync(fd);
-        if (!stat.isFile()) entry = { issue: "unavailable_input" };
-        else if (stat.size > MAX_FILE_BYTES)
-          entry = { issue: "limit_exceeded" };
-        else {
-          const buffer = Buffer.allocUnsafe(MAX_FILE_BYTES + 1);
-          let length = 0,
-            count = 0;
-          do {
-            count = readSync(fd, buffer, length, buffer.length - length, null);
-            length += count;
-          } while (count > 0 && length < buffer.length);
-          entry =
-            length <= MAX_FILE_BYTES
-              ? { value: buffer.toString("utf8", 0, length) }
-              : { issue: "limit_exceeded" };
-        }
-      }
-    } catch {
-      entry = { issue: "unavailable_input" };
-    } finally {
-      if (fd !== undefined) closeSync(fd);
-    }
-    cache.set(p, entry);
-    if ("issue" in entry) {
-      noteSkip(entry.issue);
-      return;
-    }
-    return entry.value;
+    const entry = lookup(p);
+    if (entry?.kind === "file") return entry.text;
+    noteSkip(
+      entry?.kind === "oversized"
+        ? "limit_exceeded"
+        : entry
+          ? "unavailable_input"
+          : "missing_input",
+    );
   };
   const list = (path: string): string[] | undefined => {
-    const inspected = inspect(path, "directory");
-    if (inspected.status !== "present" || !inspected.path) {
-      noteStatus(inspected.status);
-      return;
-    }
-    try {
-      const handle = opendirSync(inspected.path);
-      try {
-        const names: string[] = [];
-        let entry;
-        while ((entry = handle.readSync()) !== null) {
-          names.push(entry.name);
-          if (names.length > 128) {
-            noteSkip("limit_exceeded");
-            return;
-          }
-        }
-        return names.sort();
-      } finally {
-        handle.closeSync();
+    if (status(path, "directory") !== "present") return;
+    const prefix = path + "/";
+    const names = [];
+    for (const key of snapshot.keys()) {
+      if (!key.startsWith(prefix)) continue;
+      const name = key.slice(prefix.length);
+      if (name.includes("/")) continue;
+      names.push(name);
+      if (names.length > 128) {
+        noteSkip("limit_exceeded");
+        return;
       }
-    } catch {
-      noteSkip("unavailable_input");
-      return;
     }
+    return names.sort();
   };
-  let configExists = false;
-  try {
-    lstatSync(join(base, ".devstack-doctor.json"));
-    configExists = true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-      throw new Error("Cannot inspect project configuration.", {
-        cause: error,
-      });
-  }
+  const configExists = snapshot.has(".devstack-doctor.json");
   let excludedIds: string[] = [];
   if (configExists) {
     try {
@@ -260,7 +157,7 @@ export function scan(root: string, options: ScanOptions = {}) {
             path
               .split("/")
               .some((part) => !part || part === "." || part === "..") ||
-            isAbsolute(path) ||
+            !validSnapshotPath(path) ||
             [...path].some(
               (ch) => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127,
             ) ||

@@ -20,11 +20,16 @@ test("scanning a named pipe does not block or treat it as a regular file", (t) =
     }
     assert.equal(made.status, 0, made.stderr);
     const cli = resolve("dist/cli.js");
-    const result = spawnSync(process.execPath, [cli, "scan", "--json"], {
-      cwd: dir,
-      encoding: "utf8",
-      timeout: 3000,
-    });
+    const result = spawnSync(
+      process.execPath,
+      [cli, "scan", "--snapshot", "--json"],
+      {
+        cwd: dir,
+        input: "{}",
+        encoding: "utf8",
+        timeout: 3000,
+      },
+    );
     assert.notEqual(
       result.error?.code,
       "ETIMEDOUT",

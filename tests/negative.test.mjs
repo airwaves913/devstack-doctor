@@ -1,3 +1,4 @@
+import { scanFixture as scan } from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import {
@@ -9,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { scan, checks } from "../dist/core.js";
+import { checks } from "../dist/core.js";
 const safe = {
   "TAILWIND-001": {
     "package.json": '{"devDependencies":{"tailwindcss":"^4.0.0"}}',

@@ -82,13 +82,30 @@ test(
       assert.match(cli.stdout, /0\.1\.0/);
       const scanned = spawnSync(
         process.execPath,
-        [join(packageRoot, "dist", "cli.js"), "scan", "--json"],
-        { cwd: temp, encoding: "utf8" },
+        [join(packageRoot, "dist", "cli.js"), "scan", "--snapshot", "--json"],
+        { cwd: temp, encoding: "utf8", input: "{}" },
       );
       assert.equal(scanned.status, 0, scanned.stderr);
       const report = JSON.parse(scanned.stdout);
       assert(report.findings.some((finding) => finding.id === "GIT-001"));
       assert.equal(report.failed.length, 0);
+      assert(
+        !existsSync(join(packageRoot, "dist", "utils", "create-exclusive.js")),
+      );
+      for (const command of ["scan", "fix", "init"]) {
+        const refused = spawnSync(
+          process.execPath,
+          [join(packageRoot, "dist", "cli.js"), command],
+          {
+            cwd: temp,
+            encoding: "utf8",
+          },
+        );
+        assert.equal(refused.status, 2);
+        assert.match(refused.stdout + refused.stderr, /Live project/);
+      }
+      assert(!existsSync(join(temp, ".gitignore")));
+      assert(!existsSync(join(temp, ".devstack-doctor.json")));
       const api = spawnSync(
         process.execPath,
         [
@@ -101,7 +118,7 @@ test(
       assert.equal(api.status, 0, api.stderr);
       const source = `import { scan, type Check } from "devstack-doctor/core";
 const check: Check = { id: "CUSTOM-001", description: "Custom", severity: "warning", remedy: "Review", run: () => false };
-const findings: string[] = scan(".", { checks: [check] }).findings.map(f => f.id);
+const findings: string[] = scan({}, { checks: [check] }).findings.map(f => f.id);
 console.log(findings);\n`;
       writeFileSync(join(temp, "consumer.mts"), source);
       const compile = () =>

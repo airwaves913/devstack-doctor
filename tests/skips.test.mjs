@@ -1,10 +1,13 @@
+import {
+  fixtureSnapshot,
+  scanFixture as scan,
+} from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { scan } from "../dist/core.js";
 const check = (id, run) => ({
   id,
   description: "Example check",
@@ -84,8 +87,9 @@ test("CLI reports skip reasons consistently in text, JSON, Markdown and SARIF", 
     writeFileSync(join(p, "wrangler.toml"), "#".repeat(262145));
     const cli = resolve("dist/cli.js");
     const run = (...args) =>
-      spawnSync(process.execPath, [cli, "scan", ...args], {
+      spawnSync(process.execPath, [cli, "scan", "--snapshot", ...args], {
         cwd: p,
+        input: JSON.stringify(fixtureSnapshot(p)),
         encoding: "utf8",
       });
     const json = JSON.parse(run("--json").stdout);

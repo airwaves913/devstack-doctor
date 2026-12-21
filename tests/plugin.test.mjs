@@ -1,3 +1,5 @@
+import { scan as scanSnapshot } from "../dist/core.js";
+import { scanFixture as scan } from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import {
@@ -9,7 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scan, checks } from "../dist/core.js";
+import { checks } from "../dist/core.js";
 import { sarif } from "../dist/reporters.js";
 const base = {
   id: "CUSTOM-001",
@@ -59,12 +61,12 @@ test("failed checks are isolated without disclosing exception text", () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
-test("duplicate check IDs and invalid project roots are rejected", () => {
+test("duplicate check IDs and live project paths are rejected", () => {
   const c = { ...base, run: () => false };
-  assert.throws(() => scan(".", { checks: [c, c] }), /unique/);
+  assert.throws(() => scanSnapshot({}, { checks: [c, c] }), /unique/);
   assert.throws(
-    () => scan(join(tmpdir(), "missing-doctor-root-1234")),
-    /unavailable/,
+    () => scanSnapshot(join(tmpdir(), "missing-doctor-root-1234")),
+    /Invalid project snapshot/,
   );
 });
 

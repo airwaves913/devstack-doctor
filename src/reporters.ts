@@ -53,7 +53,7 @@ export function markdown(report: Report): string {
   }
   return lines.join("\n") + "\n";
 }
-export function sarif(report: Report, root: string = process.cwd()): object {
+export function sarif(report: Report, root?: string): object {
   const hasLocations = report.findings.some((f) => f.location);
   // Findings carry the actual rule metadata, including for trusted custom checks
   // that reuse an ID from the built-in registry in a custom-only scan.
@@ -80,7 +80,7 @@ export function sarif(report: Report, root: string = process.cwd()): object {
             })),
           },
         },
-        ...(hasLocations
+        ...(hasLocations && root !== undefined
           ? {
               originalUriBaseIds: {
                 "%SRCROOT%": { uri: pathToFileURL(resolve(root) + sep).href },
@@ -101,7 +101,9 @@ export function sarif(report: Report, root: string = process.cwd()): object {
                           .split("/")
                           .map(encodeURIComponent)
                           .join("/"),
-                        uriBaseId: "%SRCROOT%",
+                        ...(root !== undefined
+                          ? { uriBaseId: "%SRCROOT%" }
+                          : {}),
                       },
                       region: { startLine: f.location.line },
                     },

@@ -16,7 +16,15 @@ npm run build
 
 The repository's `.npmrc` disables dependency lifecycle scripts during installation; the explicit `--ignore-scripts` flag also applies when that configuration is absent. Explicit commands such as `npm test` and `npm run build` still run their named scripts.
 
-In the project to inspect, run `node /absolute/path/to/devstack-doctor/dist/cli.js scan`. On Windows use the appropriate absolute path. The npm package is not published; `npx devstack-doctor` should only be used after a verified release.
+Supply a UTF-8 project snapshot as JSON on standard input. For example, from this source directory:
+
+```powershell
+'{"README.md":{"kind":"file","text":"# Example"}}' | node dist/cli.js scan --snapshot
+```
+
+A snapshot is a JSON object keyed by project-relative paths using forward slashes. Entries use `{"kind":"file","text":"…"}`, `{"kind":"directory"}`, `{"kind":"unavailable"}`, or `{"kind":"oversized"}`. Include each parent directory explicitly. Omitted entries are treated as absent. Supply only reviewed configuration text and mark inputs you could not collect as unavailable. Snapshot creation is outside the CLI.
+
+The CLI accepts up to 16 MiB of UTF-8 JSON with up to 4,096 entries. Individual file entries larger than 1 MiB are treated as oversized. Live project reads and writes are refused on every platform.
 
 Example output from a project with an absent ignore file:
 
@@ -35,24 +43,24 @@ Counts vary with the project. Checks are heuristic and can miss problems or prod
 
 ## Commands
 
-| Command                                     | Behavior                                                                                                                   |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `devstack-doctor` or `devstack-doctor scan` | Scan the current directory.                                                                                                |
-| `scan --json` or `scan --format json`       | JSON report.                                                                                                               |
-| `scan --format markdown`                    | Markdown report.                                                                                                           |
-| `scan --format sarif`                       | SARIF 2.1.0 report; selected checks include source locations.                                                              |
-| `scan --strict`                             | Fail on warnings as well as errors.                                                                                        |
-| `scan --verbose`                            | Include passed IDs and skip hints in text output.                                                                          |
-| `scan --framework nextjs`                   | Run general checks and force Next.js applicability when a package manifest is available, omitting the Vite-specific check. |
-| `fix --dry-run`                             | Preview the currently supported fix.                                                                                       |
-| `fix`                                       | Explicitly apply that fix.                                                                                                 |
-| `init`                                      | Create a configuration file without overwriting an existing one.                                                           |
-| `list-checks --verbose`                     | List checks with their reasons and suggested remedies.                                                                     |
-| `list-checks`, `--help`, `--version`        | List rules or show CLI information.                                                                                        |
+| Command                                                     | Behavior                                                                                                                   |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `devstack-doctor scan --snapshot`                           | Scan JSON on standard input.                                                                                               |
+| `scan --snapshot --json` or `scan --snapshot --format json` | JSON report.                                                                                                               |
+| `scan --snapshot --format markdown`                         | Markdown report.                                                                                                           |
+| `scan --snapshot --format sarif`                            | SARIF 2.1.0 report; selected checks include source locations.                                                              |
+| `scan --snapshot --strict`                                  | Fail on warnings as well as errors.                                                                                        |
+| `scan --snapshot --verbose`                                 | Include passed IDs and skip hints in text output.                                                                          |
+| `scan --snapshot --framework nextjs`                        | Run general checks and force Next.js applicability when a package manifest is available, omitting the Vite-specific check. |
+| `fix --dry-run`                                             | Print suggested .gitignore entries.                                                                                        |
+| `fix`                                                       | Refuse live writes and direct the caller to the preview.                                                                   |
+| `init`                                                      | Refuse live writes and print the configuration template.                                                                   |
+| `list-checks --verbose`                                     | List checks with their reasons and suggested remedies.                                                                     |
+| `list-checks`, `--help`, `--version`                        | List rules or show CLI information.                                                                                        |
 
 Exit code 0 means no error findings; 1 means an error finding or, with `--strict`, a warning; 2 means invalid input or a check execution failure. Redirect standard output to a file to save a report. Text output uses color only in interactive terminals; set `NO_COLOR` to disable it. A `failed` check was not successfully evaluated; do not treat it as a pass.
 
-The only fix creates a missing `.gitignore` with `node_modules/`, `.env`, `.env.local` and `.env.*.local`. Both `fix` and `init` prepare content in the system temporary directory and atomically create the target as a hard link, so an existing final path, including a symlink introduced concurrently, is not replaced or followed. The temporary directory must be trusted, reside on the same filesystem as the project, and permit hard links; otherwise the operation fails without creating the target. Configure a trusted user-owned `TMPDIR` (Unix) or `TEMP` (Windows) on the project filesystem if needed. Dry-run does not verify hard-link availability. An attacker able to replace parent directories concurrently can still race these operations; do not run them while an untrusted process can alter the relevant paths. The fix does not remove already tracked files from Git or guarantee all secret files are ignored. Review the file and your Git status afterwards.
+Review ignore patterns before applying them yourself.
 
 The executed count includes checks that passed or produced a finding; skipped checks and checks that failed to execute are counted separately. The health score starts at 100 and subtracts 15 per error, 5 per warning and 1 per recommendation, with a minimum of 0. Skipped and failed checks do not change the score; inspect their counts. The score is a rough indicator, not a security rating.
 
@@ -60,7 +68,7 @@ Reports include one non-sensitive hint per skipped check: `missing_input`, `unav
 
 ## Configuration
 
-`devstack-doctor init` creates `.devstack-doctor.json` with `{"version": 1, "exclude": []}`. Add built-in check IDs to `exclude` to suppress them intentionally. Excluded IDs are included in every report and printed in text output; an invalid, unknown, symlinked or unreadable configuration stops the scan with exit code 2. A project can contain this file, so review exclusions when scanning untrusted input.
+Include `.devstack-doctor.json` as a file entry with text `{"version":1,"exclude":[]}` to configure the scan. Use built-in check IDs in `exclude`. Reports list exclusions. Invalid or unavailable configuration stops the scan with exit code 2.
 
 ## Scope and security
 
@@ -70,43 +78,11 @@ JavaScript technology detection uses a root `jsconfig.json` or an `index.js`, `i
 
 The Tailwind check detects the old `tailwindcss` PostCSS plugin with a simple Tailwind CSS 4 version declaration and one supported static PostCSS configuration. It does not execute configuration code; dynamic configurations, ambiguous alternatives, and complex version ranges are skipped. The [Tailwind upgrade guide](https://tailwindcss.com/docs/upgrade-guide) explains the plugin migration.
 
-Files are read through a bounded interface that rejects traversal and checks path components for symlinks and regular file types. On POSIX, file opens are nonblocking so a named pipe cannot normally stall a scan. There are filesystem time-of-check/time-of-use races, particularly where `O_NOFOLLOW` is unavailable or a parent directory changes concurrently. Do not scan projects while an untrusted process can alter them. Missing-file checks skip paths whose metadata cannot be inspected, paths containing symlinks, and entries of the wrong type; skipped checks do not prove a project is safe. Ignore checks evaluate the root `.gitignore` with Git-style patterns; they do not include global excludes, `.git/info/exclude`, or nested ignore files. Rules may produce false positives. A high score is not evidence that a project is secure.
+The scanner validates snapshot paths as virtual identifiers and performs all lookups in memory. Those paths never cause a live file read, directory listing or write. Git ignore checks evaluate the top-level `.gitignore` in the snapshot. Skips and high scores do not establish security.
 
 ## Integration and contribution
 
-For CI, install a reviewed local build and invoke `devstack-doctor scan --strict --format sarif > report.sarif`; the scan exit status reflects findings. Selected checks, including environment-template, secret-pattern, Supabase, package and TypeScript syntax, Vercel, Wrangler JSON, Docker and Compose checks, include file and line locations; other checks currently omit them. The repository CI has passed on Linux, macOS and Windows; check the current workflow run for the commit being used. A no-publication release rehearsal has passed; the first-release staging job and npm authorization remain unverified. See [releasing](docs/releasing.md).
-
-### GitHub Actions example
-
-This example scans the checked-out project using a separately checked-out and pinned version of DevStack Doctor. Replace the pinned commit only after reviewing it. The scan step fails the job on errors or, with `--strict`, warnings.
-
-```yaml
-name: Project diagnostics
-on: [push, pull_request]
-permissions:
-  contents: read
-jobs:
-  diagnose:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          path: project
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          repository: airwaves913/devstack-doctor
-          ref: c95dedd18016cb4f078b968f5bb8a5d078ee846c
-          path: doctor-tool
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 24
-      - run: npm ci --ignore-scripts && npm run build
-        working-directory: doctor-tool
-      - run: node ../doctor-tool/dist/cli.js scan --strict --format sarif > doctor.sarif
-        working-directory: project
-```
-
-The report is written in the `project` directory of the runner workspace; uploading it is a separate step. The pinned snapshot includes locations for selected checks only, so other results may not appear as code-scanning alerts. When locations are present, SARIF includes the absolute project-root URI to resolve relative paths; review this metadata before sharing the report.
+In CI, pass a snapshot prepared by your trusted job to `devstack-doctor scan --snapshot --strict --format sarif`. SARIF locations are relative to the snapshot. See [releasing](docs/releasing.md) for package verification.
 
 ### Report examples
 

@@ -1,3 +1,7 @@
+import {
+  fixtureSnapshot,
+  scanFixture as scan,
+} from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -5,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
-import { scan, checks } from "../dist/core.js";
+import { checks } from "../dist/core.js";
 const selected = checks.filter((c) =>
   ["DOCKER-002", "DOCKER-004"].includes(c.id),
 );
@@ -103,9 +107,9 @@ test("long blank Dockerfiles do not stall the scanner", () => {
   try {
     writeFileSync(join(root, "Dockerfile"), "\n".repeat(150000));
     const moduleUrl = pathToFileURL(resolve("dist/core.js")).href;
-    const code = `import { scan, checks } from ${JSON.stringify(moduleUrl)};
+    const code = `import { readFileSync } from "node:fs"; import { scan, checks } from ${JSON.stringify(moduleUrl)};
       const selected = checks.filter(c => ["DOCKER-002", "DOCKER-003", "DOCKER-004", "DOCKER-005"].includes(c.id));
-      const result = scan(${JSON.stringify(root)}, { checks: selected });
+      const result = scan(JSON.parse(readFileSync(0, "utf8")), { checks: selected });
       if (result.findings.length || result.failed.length || result.passed !== 2 || result.skipped !== 2) process.exitCode = 1;`;
     const child = spawnSync(
       process.execPath,
@@ -113,6 +117,7 @@ test("long blank Dockerfiles do not stall the scanner", () => {
       {
         encoding: "utf8",
         timeout: 10000,
+        input: JSON.stringify(fixtureSnapshot(root)),
       },
     );
     assert.equal(child.error, undefined, child.error?.message);

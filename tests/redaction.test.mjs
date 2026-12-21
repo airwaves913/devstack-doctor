@@ -1,3 +1,4 @@
+import { fixtureSnapshot } from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -53,8 +54,9 @@ test("all CLI reports and configuration errors redact synthetic project data", (
       "permissions: write-all\njobs: {}\n",
     );
     const run = (args) =>
-      spawnSync(process.execPath, [cli, "scan", ...args], {
+      spawnSync(process.execPath, [cli, "scan", "--snapshot", ...args], {
         cwd: root,
+        input: JSON.stringify(fixtureSnapshot(root)),
         encoding: "utf8",
       });
     for (const args of formats) {

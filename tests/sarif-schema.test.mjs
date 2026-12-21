@@ -1,3 +1,4 @@
+import { scanFixture as scan } from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { readFileSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -5,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import Ajv from "ajv";
-import { scan } from "../dist/core.js";
 import { sarif } from "../dist/reporters.js";
 
 const require = createRequire(import.meta.url);

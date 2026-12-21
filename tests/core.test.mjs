@@ -1,3 +1,4 @@
+import { scanFixture as scan } from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import {
@@ -9,7 +10,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { scan } from "../dist/core.js";
 test("invalid package is reported without exposing contents", () => {
   const p = mkdtempSync(join(tmpdir(), "doctor-"));
   try {

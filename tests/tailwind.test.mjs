@@ -1,9 +1,10 @@
+import { scanFixture as scan } from "./fixtures/project-snapshot.mjs";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
 import { mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checks, scan } from "../dist/core.js";
+import { checks } from "../dist/core.js";
 
 const check = checks.find((item) => item.id === "TAILWIND-001");
 function fixture(files, version = "^4.0.0") {

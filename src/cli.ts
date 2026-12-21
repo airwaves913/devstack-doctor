@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { readSync } from "node:fs";
+import { MAX_SNAPSHOT_BYTES } from "./core/snapshot.js";
 import { scan, checks } from "./core.js";
 import { markdown, sarif } from "./reporters.js";
 import { fix } from "./fix.js";
@@ -10,7 +12,7 @@ function main(): void {
   const args = process.argv.slice(2);
   const command = args[0]?.startsWith("-") ? "scan" : (args.shift() ?? "scan");
   const usage =
-    "devstack-doctor [scan] [--json | --format json|markdown|sarif] [--strict] [--verbose] [--framework nextjs]\ndevstack-doctor fix [--dry-run]\ndevstack-doctor init\ndevstack-doctor list-checks [--verbose]\ndevstack-doctor --version";
+    "devstack-doctor [scan] --snapshot [--json | --format json|markdown|sarif] [--strict] [--verbose] [--framework nextjs]\ndevstack-doctor fix [--dry-run]\ndevstack-doctor init\ndevstack-doctor list-checks [--verbose]\ndevstack-doctor --version";
   if ((args.length === 1 && args[0] === "--help") || command === "help") {
     console.log(usage);
     return;
@@ -34,13 +36,13 @@ function main(): void {
     command === "fix" &&
     (args.length === 0 || (args.length === 1 && args[0] === "--dry-run"))
   ) {
-    const result = fix(process.cwd(), args.includes("--dry-run"));
+    const result = fix(args.includes("--dry-run"));
     console.log(result.message);
     if (result.status === "error") process.exitCode = 2;
     return;
   }
   if (command === "init" && args.length === 0) {
-    const result = init(process.cwd());
+    const result = init();
     console.log(result.message);
     if (!result.ok) process.exitCode = 2;
     return;
@@ -48,12 +50,14 @@ function main(): void {
   let format = "text",
     strict = false,
     verbose = false,
+    snapshot = false,
     framework: string | undefined,
     formatSelected = false,
     invalid = command !== "scan";
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === "--strict" && !strict) strict = true;
+    if (arg === "--snapshot" && !snapshot) snapshot = true;
+    else if (arg === "--strict" && !strict) strict = true;
     else if (arg === "--verbose" && !verbose) verbose = true;
     else if (arg === "--framework" && !framework && i + 1 < args.length) {
       framework = args[++i];
@@ -72,10 +76,17 @@ function main(): void {
     process.exitCode = 2;
     return;
   }
+  if (!snapshot) {
+    console.error(
+      "Live project scans are disabled. Use scan --snapshot and supply JSON on standard input.",
+    );
+    process.exitCode = 2;
+    return;
+  }
   let result: ReturnType<typeof scan>;
   try {
     result = scan(
-      process.cwd(),
+      readSnapshot(),
       framework
         ? {
             framework: "nextjs",
@@ -84,16 +95,14 @@ function main(): void {
         : {},
     );
   } catch {
-    console.error(
-      "Unable to scan project: check the project directory and configuration.",
-    );
+    console.error("Unable to scan: check snapshot input and configuration.");
     process.exitCode = 2;
     return;
   }
   if (format === "json") console.log(JSON.stringify(result, null, 2));
   else if (format === "markdown") process.stdout.write(markdown(result));
   else if (format === "sarif")
-    console.log(JSON.stringify(sarif(result, process.cwd()), null, 2));
+    console.log(JSON.stringify(sarif(result), null, 2));
   else {
     console.log(
       `DevStack Doctor — health ${result.score}/100\n${count(result.checks, "check")}: ${result.executed} executed, ${result.passed} passed, ${count(result.findings.length, "finding")}, ${result.skipped} skipped, ${result.failed.length} failed\nFindings: ${count(result.counts.errors, "error")}, ${count(result.counts.warnings, "warning")}, ${count(result.counts.recommendations, "recommendation")}\nTechnologies: ${result.technologies.join(", ") || "none detected"}`,
@@ -122,5 +131,18 @@ function main(): void {
     )
   )
     process.exitCode = 1;
+}
+function readSnapshot(): unknown {
+  const input = Buffer.alloc(MAX_SNAPSHOT_BYTES + 1);
+  let length = 0;
+  while (length < input.length) {
+    const count = readSync(0, input, length, input.length - length, null);
+    if (!count) break;
+    length += count;
+  }
+  if (length > MAX_SNAPSHOT_BYTES) throw new Error("Snapshot is too large.");
+  return JSON.parse(
+    new TextDecoder("utf-8", { fatal: true }).decode(input.subarray(0, length)),
+  );
 }
 main();

@@ -1,3 +1,4 @@
+import { fixtureSnapshot } from "./fixtures/project-snapshot.mjs";
 import ignore from "ignore";
 import { test } from "node:test";
 import { strict as assert } from "node:assert";
@@ -25,10 +26,16 @@ function fixture(fn) {
   }
 }
 function run(p, ...args) {
-  return spawnSync(process.execPath, [cli, ...args], {
-    cwd: p,
-    encoding: "utf8",
-  });
+  return spawnSync(
+    process.execPath,
+    [cli, ...args, ...(args[0] === "scan" ? ["--snapshot"] : [])],
+    {
+      cwd: p,
+      input:
+        args[0] === "scan" ? JSON.stringify(fixtureSnapshot(p)) : undefined,
+      encoding: "utf8",
+    },
+  );
 }
 test("verbose rule listing is complete when stdout is consumed slowly", async () => {
   const child = spawn(process.execPath, [cli, "list-checks", "--verbose"], {
@@ -61,22 +68,26 @@ test("verbose rule listing is complete when stdout is consumed slowly", async ()
     .join("");
   assert.equal(output.replace(/\r\n/g, "\n"), expected);
 });
-test("fix dry run creates nothing and fix only creates once", () =>
+test("live scan and writes refuse access and dry run only prints instructions", () =>
   fixture((p) => {
-    let r = run(p, "fix", "--dry-run");
-    assert.equal(r.status, 0);
-    assert.match(r.stdout, /Would create/);
-    assert.match(r.stdout, /node_modules\//);
-    assert.match(r.stdout, /\.env\.local/);
-    assert.match(r.stdout, /\.env\.\*\.local/);
-    assert(!existsSync(join(p, ".gitignore")));
-    r = run(p, "fix");
-    assert.equal(r.status, 0);
-    assert.match(readFileSync(join(p, ".gitignore"), "utf8"), /node_modules\//);
-    writeFileSync(join(p, ".gitignore"), "custom");
-    r = run(p, "fix");
-    assert.match(r.stdout, /already exists/);
-    assert.equal(readFileSync(join(p, ".gitignore"), "utf8"), "custom");
+    const file = join(p, ".gitignore");
+    const refused = spawnSync(process.execPath, [cli, "scan"], {
+      cwd: p,
+      encoding: "utf8",
+    });
+    assert.equal(refused.status, 2);
+    assert.match(refused.stderr, /Live project scans are disabled/);
+    const preview = run(p, "fix", "--dry-run");
+    assert.equal(preview.status, 0);
+    assert.match(preview.stdout, /Suggested/);
+    assert.match(preview.stdout, /node_modules\//);
+    assert.equal(run(p, "fix").status, 2);
+    assert.equal(run(p, "init").status, 2);
+    assert(!existsSync(file));
+    assert(!existsSync(join(p, ".devstack-doctor.json")));
+    writeFileSync(file, "custom");
+    assert.equal(run(p, "fix").status, 2);
+    assert.equal(readFileSync(file, "utf8"), "custom");
   }));
 test("fix refuses an existing dangling symlink", (t) =>
   fixture((p) => {
@@ -89,12 +100,12 @@ test("fix refuses an existing dangling symlink", (t) =>
       }
       throw e;
     }
-    assert.equal(fix(p, false).status, "skipped");
+    assert.equal(fix(false).status, "error");
     assert(!existsSync(join(p, "missing")));
   }));
-test("fix refuses nonexistent root and invalid arguments", () =>
+test("CLI rejects invalid arguments", () =>
   fixture((p) => {
-    assert.equal(fix(join(p, "missing"), false).status, "error");
+    assert.equal(fix(false).status, "error");
     assert.equal(run(p, "fix", "--unknown").status, 2);
     assert.equal(run(p, "scan", "--format", "invalid").status, 2);
     assert.equal(run(p, "scan", "--json", "--format", "sarif").status, 2);
@@ -223,15 +234,12 @@ test("technology detection and Next.js filter are reflected in reports", () =>
     assert.equal(run(p, "scan", "--framework", "unknown").status, 2);
   }));
 
-test("init creates usable configuration, exclusions are visible and files are not overwritten", () =>
+test("manual configuration controls exclusions and init leaves it intact", () =>
   fixture((p) => {
     const first = run(p, "init");
-    assert.equal(first.status, 0);
+    assert.equal(first.status, 2);
     const config = join(p, ".devstack-doctor.json");
-    assert.deepEqual(JSON.parse(readFileSync(config, "utf8")), {
-      version: 1,
-      exclude: [],
-    });
+    assert(!existsSync(config));
     writeFileSync(config, JSON.stringify({ version: 1, exclude: ["GIT-001"] }));
     const out = run(p, "scan", "--json");
     assert.equal(out.status, 0);
@@ -311,13 +319,10 @@ test("secret findings include real SARIF line locations without values", () =>
       (f) => f.ruleId === "SEC-003",
     );
     assert.deepEqual(item.locations[0].physicalLocation, {
-      artifactLocation: { uri: ".env.example", uriBaseId: "%SRCROOT%" },
+      artifactLocation: { uri: ".env.example" },
       region: { startLine: 3 },
     });
-    assert.match(
-      sarifReport.runs[0].originalUriBaseIds["%SRCROOT%"].uri,
-      /^file:/,
-    );
+    assert.equal(sarifReport.runs[0].originalUriBaseIds, undefined);
     assert(!output.stdout.includes(token));
     const md = run(p, "scan", "--format", "markdown").stdout;
     assert.match(md, /\.env\.example:3/);
@@ -385,11 +390,16 @@ test("verbose check list and reports include built-in rationales", () =>
     assert.equal(rule.fullDescription.text, finding.rationale);
   }));
 
-test("generated ignore rules protect local environment variants without hiding the example", () =>
+test("suggested ignore rules protect local environment variants without hiding the example", () =>
   fixture((p) => {
-    const result = run(p, "fix");
+    const result = run(p, "fix", "--dry-run");
     assert.equal(result.status, 0);
-    const content = readFileSync(join(p, ".gitignore"), "utf8");
+    const content = result.stdout
+      .trim()
+      .split(/\r?\n/)
+      .slice(1)
+      .map((line) => line.trim())
+      .join("\n");
     const ignored = ignore().add(content);
     for (const path of [
       ".env",

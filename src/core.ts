@@ -9,3 +9,4 @@ export type {
   PathStatus,
   SkipReason,
 } from "./core/types.js";
+export type { ProjectSnapshot, SnapshotEntry } from "./core/snapshot.js";
