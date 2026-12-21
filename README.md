@@ -6,7 +6,7 @@ Local diagnostics for project configuration. Give the CLI a JSON snapshot to get
 
 ## Quick start
 
-Requires Node.js 20.19 or newer and npm. Run this example from outside the source checkout to try the [published CLI](https://www.npmjs.com/package/devstack-doctor). The command works in PowerShell and POSIX shells.
+Requires Node.js 20.19 or newer and npm. Run this example from outside the source checkout to try the [published CLI](https://www.npmjs.com/package/devstack-doctor). The commands below work in PowerShell and Bash. They use sample data, so you do not need a project.
 
 ```sh
 echo '{"README.md":{"kind":"file","text":"# Example"}}' | npm exec --yes --package=devstack-doctor@0.1.0 --call 'devstack-doctor scan --snapshot'
@@ -23,6 +23,12 @@ Technologies: none detected
 WARNING GIT-001: .gitignore is missing
   Why: Without ignore rules, generated files and local configuration can be added to version control accidentally.
   Add a .gitignore.
+```
+
+Now scan the same example with a top-level `.gitignore` that ignores `node_modules/`. The `GIT-001` warning disappears and the summary shows zero findings.
+
+```sh
+echo '{"README.md":{"kind":"file","text":"# Example"},".gitignore":{"kind":"file","text":"node_modules/\n"}}' | npm exec --yes --package=devstack-doctor@0.1.0 --call 'devstack-doctor scan --snapshot'
 ```
 
 The example fetches the CLI from npm. The scanner itself runs locally, reads the supplied snapshot, and makes no network requests.
